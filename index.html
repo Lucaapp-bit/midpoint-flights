@@ -48,15 +48,11 @@ body.scrolled .top{box-shadow:0 1px 0 var(--line)}
 .mode[hidden]{display:none}
 
 /* ---------- the sentence ---------- */
-.ask{padding:clamp(28px,6vw,64px) 0 0}
-.ask-title{margin:0 0 clamp(24px,4vw,44px);font:650 clamp(2.1rem,5.4vw,4.2rem)/1.1 var(--display);letter-spacing:-.03em;text-wrap:balance}
-.nb{white-space:nowrap}
-.fld{position:relative;display:inline-block;max-width:100%}
-.fld input{font:inherit;letter-spacing:inherit;color:inherit;background:transparent;border:0;border-bottom:.075em solid var(--c);border-radius:0;padding:0 .06em;margin:0;min-width:2.6em;max-width:100%}
-.fld input::placeholder{color:rgba(15,34,54,.28);opacity:1}
-.fld input:focus-visible{outline:2px solid var(--ink);outline-offset:4px;border-radius:4px;background:rgba(255,255,255,.7)}
-.fld.a{--c:var(--a)}
-.fld.b{--c:var(--b)}
+.ask{padding:clamp(20px,4vw,40px) 0 0}
+.fld{position:relative;display:block;flex:1;min-width:0}
+.fld input{display:block;width:100%;min-height:44px;margin:0;padding:6px 8px;border:0;border-radius:8px;background:transparent;font:600 1.3rem/1.3 var(--display);letter-spacing:-.01em;color:var(--ink)}
+.fld input::placeholder{color:rgba(15,34,54,.3);opacity:1;font-weight:500}
+.fld input:focus-visible{outline:2px solid var(--ink);outline-offset:0;background:var(--fill)}
 .options{list-style:none;margin:0;padding:6px;position:absolute;left:0;top:calc(100% + 14px);z-index:50;min-width:min(340px,calc(100vw - 48px));max-height:340px;overflow:auto;background:var(--surface);border-radius:16px;box-shadow:0 0 0 .5px rgba(15,34,54,.1),0 24px 48px -16px rgba(15,34,54,.35);font:400 1rem/1.35 var(--ui);letter-spacing:0;text-align:left}
 .options li{display:block;padding:10px 12px;border-radius:10px;cursor:pointer}
 .options li.active{background:var(--fill)}
@@ -71,7 +67,10 @@ body.scrolled .top{box-shadow:0 1px 0 var(--line)}
 .map-wrap{grid-area:map;position:sticky;top:76px}
 
 /* ---------- options panel (grouped list) ---------- */
-.panel{background:var(--surface);border-radius:20px;box-shadow:var(--shadow)}
+.panel{display:flow-root;background:var(--surface);border-radius:20px;box-shadow:var(--shadow)}
+.cities{border-bottom:1px solid var(--line)}
+.cty{justify-content:flex-start;gap:6px}
+.cty .dot{margin:0 0 0 2px}
 .seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;background:var(--fill);border-radius:12px;padding:3px;margin:14px 16px 6px}
 .seg button{min-height:36px;border:0;border-radius:9px;background:transparent;color:var(--ink-2);font-weight:550;font-size:.95rem;cursor:pointer;transition:background .25s var(--ease),color .2s,box-shadow .25s}
 .seg button[aria-pressed="true"]{background:var(--surface);color:var(--ink);box-shadow:0 1px 3px rgba(15,34,54,.2),0 0 0 .5px rgba(15,34,54,.06)}
@@ -162,6 +161,7 @@ select.pill{padding-right:32px;font-weight:550;cursor:pointer;background-repeat:
 .dot{flex:none;width:8px;height:8px;margin-right:8px;border-radius:50%}
 .dot.a{background:var(--a)}
 .dot.b{background:var(--b)}
+.pane:empty{margin:0}
 .hint-box{max-width:30rem;margin:0 4px;color:var(--ink-2);font-size:.95rem}
 .hint-box p{margin:0 0 .8em}
 .err{margin:0 4px 14px;border-left:3px solid var(--err);padding:4px 0 4px 14px;color:var(--err);max-width:30rem}
@@ -263,12 +263,6 @@ const closers = new Set();
 document.addEventListener("mousedown", e => closers.forEach(fn => fn(e)));
 
 // width of an inline field follows its text
-// Field width follows the real text width (in em, so it scales with the headline).
-const fit = i => {
-  const t = i.value || i.placeholder || "";
-  i.style.width = Math.max(2, textW(t, 100, 650) / 100 - 0.03 * t.length + 0.2) + "em";
-};
-if (document.fonts) document.fonts.ready.then(() => document.querySelectorAll(".fld input").forEach(fit));
 
 // ---------- city field with autocomplete ----------
 function cityInput(side, placeholder, label, onChange) {
@@ -279,7 +273,6 @@ function cityInput(side, placeholder, label, onChange) {
     "aria-label": label, role: "combobox", "aria-expanded": "false", "aria-autocomplete": "list"
   });
   input.value = state[textKey];
-  fit(input);
   const list = el("ul", { class: "options", role: "listbox" });
   list.style.display = "none";
   let opts = [], active = 0, timer, seq = 0;
@@ -299,11 +292,11 @@ function cityInput(side, placeholder, label, onChange) {
     const over = list.getBoundingClientRect().right - (window.innerWidth - 12);
     if (over > 0) list.style.left = -over + "px";
   };
-  const pick = o => { state[side] = o; state[textKey] = o.text; input.value = o.text; fit(input); close(); onChange("pick"); };
+  const pick = o => { state[side] = o; state[textKey] = o.text; input.value = o.text; close(); onChange("pick"); };
   const search = async q => { const my = ++seq; const r = await API.search(q); return my === seq ? r : null; };
 
   input.addEventListener("input", () => {
-    state[side] = null; state[textKey] = input.value; fit(input); onChange("type");
+    state[side] = null; state[textKey] = input.value; onChange("type");
     clearTimeout(timer);
     const q = input.value.trim();
     if (q.length < 2) { seq++; close(); return; }
@@ -386,12 +379,7 @@ function fillPane(pane) {
   if (state.error) { pane.append(el("p", { class: "err", role: "alert" }, state.error)); return; }
   if (state.scan) { fillScan(pane); return; }
   if (state.loading) { const l = el("div", { class: "list" }); for (let i = 0; i < 3; i++) l.append(el("div", { class: "sk" })); pane.append(l); return; }
-  if (!state.data) {
-    pane.append(el("div", { class: "hint-box" },
-      el("p", {}, "Scrivi le due città di partenza e le date. Cerco la terza città dove spendete meno in due."),
-      el("p", {}, "Se una città ha più aeroporti li provo tutti: Milano vuol dire Malpensa, Linate e Bergamo.")));
-    return;
-  }
+  if (!state.data) return;
   const res = state.data.results;
   if (!res.length) {
     pane.append(el("p", { class: "hint-box" }, `Nessuna città raggiungibile da entrambi con questi filtri. Prova ad alzare il budget, a includere i voli con scalo${state.sync ? " o a togliere il vincolo sugli orari di arrivo" : ""}.`));
@@ -653,7 +641,7 @@ function paintCaption() {
   } else if (state.a || state.b) {
     cap = `${esc((state.a || state.b).city)} è sulla mappa. Ora scegli l'altra città.`;
   } else {
-    cap = "Le due città compaiono qui appena le scegli.";
+    cap = "";
   }
   capEl.innerHTML = cap;
 }
@@ -692,10 +680,11 @@ function App(animate) {
   };
   const onCity = kind => { refreshGo(); paintMap(kind === "type" ? { keep: true } : { anim: true }); };
 
-  const title = el("h1", { class: "ask-title" },
-    "Da ", cityInput("a", "la tua città", "Prima città di partenza", onCity),
-    " e da ", el("span", { class: "nb" }, cityInput("b", "la sua città", "Seconda città di partenza", onCity), ","),
-    " dove ci vediamo?");
+  const title = el("h1", { class: "sr" }, "MidPoint, dove ci vediamo?");
+  const cityRow = (side, ph, label) => el("div", { class: "opt cty" }, el("i", { class: `dot ${side}`, "aria-hidden": "true" }), cityInput(side, ph, label, onCity));
+  const cities = el("div", { class: "cities" },
+    cityRow("a", "La tua città", "Prima città di partenza"),
+    cityRow("b", "La sua città", "Seconda città di partenza"));
 
   // Rebuilds the page after a change that alters which options are shown, keeping keyboard focus.
   const rerender = focusId => { App(); const e = focusId && document.getElementById(focusId); if (e) e.focus(); };
@@ -754,7 +743,7 @@ function App(animate) {
   const hrsRow = optRow("Differenza massima", null, el("span", { class: "stepper" }, hMinus, hrsOut, hPlus));
   hrsRow.id = "hrsrow";
 
-  const panel = el("div", { class: "panel" }, seg, dateRows,
+  const panel = el("div", { class: "panel" }, cities, seg, dateRows,
     optRow("Budget", "Totale per voi due", el("span", { class: "money" }, bud, el("span", { "aria-hidden": "true" }, "€"))),
     optRow("Solo voli diretti", null, switchEl("sw-ns", "Solo voli diretti", state.nonStop, v => { state.nonStop = v; })),
     syncRow, hrsRow);
