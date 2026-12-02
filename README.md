@@ -8,7 +8,7 @@ Frontend statico (`index.html`) + funzioni serverless Vercel in `api/`.
 - Amadeus Travel Builder (ha la precedenza se la chiave è presente): imposta su Vercel `AMADEUS_API_KEY`
   (variabile segreta; `AMADEUS_GATEWAY_URL` è opzionale, default `https://api.amadeus.com`). Offerte al momento
   della ricerca, nome della compagnia e link di prenotazione. Accesso: https://eu1.ironcladapp.com/public-launch/6aaa463f6f95614fe0f6db9d
-  Con Amadeus c'è l'opzione "arrivi entro 2 ore": per ogni città si confrontano le 6 offerte più economiche di ciascuno
+  Con Amadeus c'è l'opzione "Voglio arrivare insieme" (casella e ore di differenza, default 2): per ogni città si confrontano le 6 offerte più economiche di ciascuno
   e si sceglie la coppia più economica che arriva a meno di 2 ore di distanza (`maxArrivalGapMinutes` in `/api/meeting-points`).
   Per usare un altro provider tenendo la chiave: `FLIGHT_PROVIDER=travelpayouts|duffel|mock`.
 - Dati reali (consigliato): imposta su Vercel `TRAVELPAYOUTS_TOKEN` (gratuito, travelpayouts.com → Tools → Data API).
