@@ -394,7 +394,7 @@ function fillPane(pane) {
   const labels = { a: state.nameA.trim() || "Tu", b: state.nameB.trim() || "Lei / Lui" };
   pane.append(el("p", { class: "pane-h" },
     (state.data.searched && state.data.searched < state.data.considered
-      ? `Ho confrontato le ${state.data.searched} città più adatte (su ${state.data.considered}) con tariffe vere${state.data.partial ? ", ma non sono riuscito a controllarle tutte" : ""}. Le ${res.length} più economiche:`
+      ? `Ho confrontato le ${state.data.searched} città più adatte (su ${state.data.considered}) con tariffe vere. Le ${res.length} più economiche:`
       : `${state.data.count} città raggiungibili da entrambi. Ecco le ${res.length} più economiche.`),
     el("small", {}, `Prezzi per persona, ${state.roundTrip ? "andata e ritorno" : "sola andata"}.`)));
   const list = el("ol", { class: "list" });

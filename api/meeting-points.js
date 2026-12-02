@@ -4,13 +4,15 @@ const { farePerDestination, CITY_CODES } = require("./_travelpayouts.js");
 const { amadeusLeg, addAirlineNames, pickPair } = require("./_amadeus.js");
 
 const MAX_ORIGINS = 6;
-const REAL_CANDIDATES = 16; // cities priced with a live provider (each costs real API calls)
+const REAL_CANDIDATES = 16;
+const AMADEUS_POOL = 36; // ranked list for Amadeus: priced in order, stops once TARGET_RESULTS found
+const TARGET_RESULTS = 8; // cities priced with a live provider (each costs real API calls)
 const REAL_DEADLINE_MS = 24000; // stay under the function limit and return what we have
 
 // Rank every city as a meeting point by geography alone: close to both
 // travelers, balanced between them, and well connected. Used to decide which
 // few cities are worth a (slow, metered) real fare lookup.
-function pickCandidates(destinations, codesA, codesB, n) {
+function pickCandidates(destinations, codesA, codesB, n, hubBonus = 400) {
   const A = codesA.map(getAirport);
   const B = codesB.map(getAirport);
   const near = (d, list) => Math.min(...list.map((o) => distanceKm(o, d)));
@@ -19,7 +21,7 @@ function pickCandidates(destinations, codesA, codesB, n) {
     const db = near(getAirport(d), B);
     const ap = getAirport(d);
     // average trip length, plus a penalty for lopsided trips, hub bonus
-    const score = (da + db) / 2 + Math.abs(da - db) * 0.6 - (ap.hub ? 400 : 0);
+    const score = (da + db) / 2 + Math.abs(da - db) * 0.6 - (ap.hub ? hubBonus : 0);
     return { d, da, db, score };
   });
   return scored
@@ -168,9 +170,12 @@ module.exports = async (req, res) => {
   const real = provider !== "mock";
   const considered = destinations.length;
   // A flexible-dates scan asks for fewer cities per date to keep each call short.
-  const nCand = Math.min(REAL_CANDIDATES, Math.floor(Number(maxCandidates)) || REAL_CANDIDATES);
-  if (real) destinations = pickCandidates(destinations, codesA, codesB, nCand);
   const amadeus = provider === "amadeus";
+  const cap = amadeus ? AMADEUS_POOL : REAL_CANDIDATES;
+  const nCand = Math.min(cap, Math.floor(Number(maxCandidates)) || cap);
+  // Amadeus only answers for big carriers (AZ, BA, TU, UA): their hubs come first.
+  if (real) destinations = pickCandidates(destinations, codesA, codesB, nCand, amadeus ? 1500 : 400);
+  const stopEarly = amadeus && !Number(maxCandidates);
   const maxGap = Number(maxArrivalGapMinutes) > 0 ? Number(maxArrivalGapMinutes) : null;
   // Amadeus searches every airline per call and is rate limited: go gentler.
   const CONCURRENCY = amadeus ? 5 : real ? 6 : 24;
@@ -187,6 +192,7 @@ module.exports = async (req, res) => {
   const worker = async () => {
     while (cursor < destinations.length) {
       if (real && Date.now() - startedAt > REAL_DEADLINE_MS) { timedOut = true; return; }
+      if (stopEarly && results.length >= TARGET_RESULTS) return;
       const dest = destinations[cursor++];
       let fa, fb, gaps = {};
       if (amadeus) {
@@ -266,9 +272,9 @@ module.exports = async (req, res) => {
     count: results.length,
     provider,
     real: real && !isTestMode(),
-    searched: destinations.length,
+    searched: Math.min(cursor, destinations.length),
     considered,
-    partial: timedOut || !!failure,
+    partial: (timedOut || !!failure) && !results.length,
     miss,
     results: top
   });
