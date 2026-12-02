@@ -63,6 +63,7 @@ button,input{font:inherit;color:inherit}
 .when input:disabled{opacity:.4}
 .when input[type=checkbox]{width:1em;height:1em;accent-color:var(--ink);vertical-align:-.1em;cursor:pointer}
 .when .chk{cursor:pointer}
+.when select{background:transparent;border:0;border-bottom:2px solid var(--line-2);border-radius:0;font:inherit;font-weight:600;color:inherit;padding:0 2px;cursor:pointer}
 .when input.hrs{width:3.4em;text-align:center}
 .t{background:none;border:0;padding:0;cursor:pointer;font-weight:600;text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:.22em;text-decoration-color:var(--ink)}
 .t:hover{text-decoration-color:var(--a)}
@@ -220,7 +221,7 @@ const reduceMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matche
 const state = {
   a: null, b: null, textA: "", textB: "", nameA: "Tu", nameB: "Lei / Lui",
   depart: plusDays(todayISO(), 30), ret: plusDays(todayISO(), 33),
-  roundTrip: true, nonStop: false, sync: false, syncHours: "2", budget: "",
+  roundTrip: true, nonStop: false, sync: false, syncHours: "2", flexOn: false, flexMonths: "2", flexDow: "5", flexNights: "3", scan: null, budget: "",
   loading: false, error: "", data: null, sel: 0, provider: null, cities: [], mapMode: "fit"
 };
 const cityByCode = new Map();
@@ -301,6 +302,17 @@ function legLine(side, name, l, currency) {
     el("span", { class: "leg-price" }, fmt(l.price, currency)),
     el("span", { class: "leg-info" }, `da ${l.origin} a ${l.destination}, ${l.nonStop ? "diretto" : "con scalo"}, ${mins(l.durationMinutes)}${l.arrivesAt ? `, arrivo ${l.arrivesAt.slice(11, 16)}` : ""}${l.airline ? `, ${l.airline}` : ""}`));
 }
+const SCAN_MAX = 10, SCAN_CITIES = 4;
+const addDays = (base, n) => { const d = new Date(base + "T00:00:00Z"); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+const fmtDay = d => new Intl.DateTimeFormat("it-IT", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" }).format(new Date(d + "T00:00:00Z"));
+// Departure dates (and return dates) of the flexible search: the chosen weekday over the next months.
+const scanDates = () => {
+  const out = [], end = addDays(todayISO(), 30 * Number(state.flexMonths));
+  for (let d = addDays(todayISO(), 3); d <= end && out.length < SCAN_MAX; d = addDays(d, 1)) {
+    if (new Date(d + "T00:00:00Z").getUTCDay() === Number(state.flexDow)) out.push([d, addDays(d, Number(state.flexNights))]);
+  }
+  return out;
+};
 const syncMinutes = () => { const h = parseFloat(String(state.syncHours).replace(",", ".")); return Math.round((h > 0 ? h : 2) * 60); };
 const gapText = m => m <= 10 ? "alla stessa ora" : m < 60 ? `a ${m} minuti l'uno dall'altro` : `a ${Math.floor(m / 60)}h ${String(m % 60).padStart(2, "0")}m l'uno dall'altro`;
 function syncLine(it) {
@@ -337,6 +349,7 @@ function row(it, i, labels) {
 function fillPane(pane) {
   listEl = null;
   if (state.error) { pane.append(el("p", { class: "err", role: "alert" }, state.error)); return; }
+  if (state.scan) { fillScan(pane); return; }
   if (state.loading) { const l = el("div", { class: "list" }); for (let i = 0; i < 3; i++) l.append(el("div", { class: "sk" })); pane.append(l); return; }
   if (!state.data) {
     pane.append(el("div", { class: "hint-box" },
@@ -359,6 +372,45 @@ function fillPane(pane) {
   res.forEach((it, i) => list.append(row(it, i, labels)));
   pane.append(list);
   listEl = list;
+}
+
+function scanRow(x, i, labels) {
+  const b = x.best, d = b.destination;
+  return el("li", {}, el("button", { type: "button", class: "row", "aria-pressed": "false", onclick: () => openScan(x) },
+    el("span", { class: "row-head" },
+      el("span", { class: "row-place" },
+        el("span", { class: "row-city" }, `${fmtDay(x.depart)} → ${fmtDay(x.ret)}`), i === 0 ? el("span", { class: "best" }, "la più economica") : null,
+        el("span", { class: "row-country" }, `${d.city}, ${d.country}`)),
+      el("span", { class: "row-price" }, el("span", { class: "row-total" }, fmt(b.total, b.currency)), el("span", { class: "row-sub" }, "in due"))),
+    legLine("a", labels.a, b.travelerA, b.currency),
+    legLine("b", labels.b, b.travelerB, b.currency),
+    syncLine(b),
+    el("span", { class: "gap" }, "Tocca per vedere tutte le città per queste date.")));
+}
+function fillScan(pane) {
+  const sc = state.scan;
+  const labels = { a: state.nameA.trim() || "Tu", b: state.nameB.trim() || "Lei / Lui" };
+  const settled = sc.items.filter(x => x.state === "ok" || x.state === "none" || x.state === "err");
+  pane.append(el("p", { class: "pane-h" },
+    sc.running ? `Controllo le date: ${settled.length} su ${sc.items.length}…` : `Ho confrontato ${sc.items.length} date. Le più economiche per voi due:`,
+    el("small", {}, `Per ogni data guardo le ${SCAN_CITIES} città più adatte. Prezzi per persona, andata e ritorno.`)));
+  if (sc.error) pane.append(el("p", { class: "err", role: "alert" }, sc.error));
+  const list = el("ol", { class: "list" });
+  sc.items.filter(x => x.best).sort((x, y) => x.best.total - y.best.total).forEach((x, i) => list.append(scanRow(x, i, labels)));
+  if (sc.running) for (let i = 0; i < 2; i++) list.append(el("div", { class: "sk" }));
+  pane.append(list);
+  const miss = sc.items.filter(x => x.state === "none" || x.state === "err");
+  if (!sc.running && miss.length) pane.append(el("p", { class: "hint-box" },
+    `Nessun risultato per: ${miss.map(x => fmtDay(x.depart)).join(", ")}.${state.sync ? " Prova a togliere il vincolo sugli orari di arrivo." : ""}`));
+  if (!sc.running && !sc.items.some(x => x.best) && !sc.error) pane.append(el("p", { class: "hint-box" }, "Nessuna città raggiungibile da entrambi in queste date."));
+}
+let paneEl = null, scanSeq = 0;
+const repaintPane = () => { if (paneEl && paneEl.isConnected) { paneEl.innerHTML = ""; fillPane(paneEl); } };
+
+// Picks a date from the flexible scan and runs the normal full search for it.
+function openScan(x) {
+  state.depart = x.depart; state.ret = x.ret; state.roundTrip = true; state.flexOn = false; state.scan = null;
+  run();
 }
 
 function select(i, fromMap) {
@@ -559,7 +611,8 @@ function paintCaption() {
     const r = results[selIdx];
     cap = `<strong>${esc(state.a.city)}</strong> e <strong>${esc(state.b.city)}</strong> si incontrano a <strong>${esc(r.destination.city)}</strong>: ${esc(fmt(r.total, r.currency))} in due.`;
   } else if (state.a && state.b) {
-    cap = `${esc(state.a.city)} e ${esc(state.b.city)}. Premi “Trova dove vederci” per cercare la città dove spendete meno.`;
+    cap = state.scan ? `${esc(state.a.city)} e ${esc(state.b.city)}. Tocca una data per vedere sulla mappa le città dove spendete meno.`
+      : `${esc(state.a.city)} e ${esc(state.b.city)}. Premi “${state.flexOn ? "Trova la data più economica" : "Trova dove vederci"}” per cercare ${state.flexOn ? "il periodo" : "la città"} dove spendete meno.`;
   } else if (state.a || state.b) {
     cap = `${esc((state.a || state.b).city)} è sulla mappa. Ora scegli l'altra città.`;
   } else {
@@ -590,7 +643,7 @@ function App(animate) {
       el("span", { class: "tag" }, "per chi ha gli amici in un'altra città")),
     el("span", { id: "prov", class: "mode" })));
 
-  const go = el("button", { class: "go", type: "submit" }, state.loading ? "Cerco…" : "Trova dove vederci");
+  const go = el("button", { class: "go", type: "submit" }, state.loading ? "Cerco…" : state.flexOn ? "Trova la data più economica" : "Trova dove vederci");
   const warn = el("p", { class: "warn", role: "alert" }, "Scegli due città di partenza diverse.");
   const refreshGo = () => {
     const ok = state.a && state.b && !sameCity() && state.depart;
@@ -626,16 +679,30 @@ function App(animate) {
   const syncLn = el("span", { class: "ln", id: "syncln" },
     el("label", { class: "chk" }, syncBox, " Voglio arrivare insieme, con al massimo "), syncHrs, " ore di differenza.");
   syncLn.hidden = state.provider !== "amadeus";
+  const sel = (value, opts, onch, label) => {
+    const s = el("select", { "aria-label": label }, opts.map(([v, t]) => el("option", { value: v }, t)));
+    s.value = value; s.addEventListener("change", e => onch(e.target.value)); return s;
+  };
+  const flexLn = el("span", { class: "ln" }, "Cerco la data più economica nei prossimi ",
+    sel(state.flexMonths, [["1", "mese"], ["2", "2 mesi"], ["3", "3 mesi"]], v => { state.flexMonths = v; }, "Quanti mesi guardare"),
+    ", partenza di ",
+    sel(state.flexDow, [["4", "giovedì"], ["5", "venerdì"], ["6", "sabato"]], v => { state.flexDow = v; }, "Giorno di partenza"),
+    " per ",
+    sel(state.flexNights, [["2", "2 notti"], ["3", "3 notti"], ["4", "4 notti"], ["7", "7 notti"]], v => { state.flexNights = v; }, "Durata del viaggio"),
+    ", oppure ", el("button", { type: "button", class: "t", onclick: () => { state.flexOn = false; App(); } }, "date fisse"), ".");
+  const fixedLn = el("span", { class: "ln" }, "Si parte il ", dDep,
+    state.roundTrip ? [" e si torna il ", dRet, ", oppure ", tRT, "."] : [", solo andata. ", tRT, "?"],
+    " Non hai date precise? ", el("button", { type: "button", class: "t", onclick: () => { state.flexOn = true; state.roundTrip = true; App(); } }, "cerca la data più economica"), ".");
   const when = el("p", { class: "when" },
-    el("span", { class: "ln" }, "Si parte il ", dDep,
-      state.roundTrip ? [" e si torna il ", dRet, ", oppure ", tRT, "."] : [", solo andata. ", tRT, "?"]),
+    state.flexOn ? flexLn : fixedLn,
     el("span", { class: "ln" }, "Budget totale per voi due: ", bud, eur),
     el("span", { class: "ln" }, "Cerco ", tNS, "."), syncLn);
 
-  wrap.append(el("form", { class: "ask", novalidate: "", onsubmit: e => { e.preventDefault(); run(); } }, title, when, go, warn));
+  wrap.append(el("form", { class: "ask", novalidate: "", onsubmit: e => { e.preventDefault(); state.flexOn ? runFlex() : run(); } }, title, when, go, warn));
 
   // map + results
   const pane = el("div", { class: "pane" });
+  paneEl = pane;
   fillPane(pane);
   ensureMap();
   zoomBtn = el("button", { type: "button", class: "zoom", onclick: () => { state.mapMode = state.mapMode === "world" ? "fit" : "world"; paintMap({ anim: true }); } });
@@ -666,8 +733,40 @@ async function useExample(x, y) {
   App();
 }
 
+async function runFlex() {
+  const dates = scanDates();
+  if (!(state.a && state.b && !sameCity()) || !dates.length) return;
+  const my = ++scanSeq;
+  const sc = { items: dates.map(([depart, ret]) => ({ depart, ret, state: "wait", best: null })), running: true, error: "" };
+  state.scan = sc; state.data = null; state.error = ""; state.loading = false; state.sel = 0; state.mapMode = "fit";
+  App(); scrollToBoard();
+  let next = 0, fails = 0;
+  const worker = async () => {
+    while (my === scanSeq && next < sc.items.length && fails < 3) {
+      const it = sc.items[next++];
+      it.state = "run";
+      try {
+        const res = await API.meeting({
+          originA: state.a.codes, originB: state.b.codes, departDate: it.depart, returnDate: it.ret,
+          nonStop: state.nonStop, maxTotalBudget: state.budget ? Number(state.budget) : null,
+          maxArrivalGapMinutes: state.sync ? syncMinutes() : null, maxCandidates: SCAN_CITIES, limit: 1
+        });
+        if (res.provider) state.provider = res.provider;
+        it.best = res.results[0] || null; it.state = it.best ? "ok" : "none"; fails = 0;
+      } catch (e) { it.state = "err"; if (++fails >= 3) sc.error = e.message; }
+      if (my === scanSeq) repaintPane();
+    }
+  };
+  await Promise.all([worker(), worker()]);
+  if (my !== scanSeq) return;
+  sc.running = false;
+  sc.items.forEach(x => { if (x.state === "wait" || x.state === "run") x.state = "err"; });
+  repaintPane();
+}
+
 async function run() {
   if (!(state.a && state.b && !sameCity() && state.depart)) return;
+  scanSeq++; state.scan = null;
   state.loading = true; state.error = ""; state.data = null; state.sel = 0; state.mapMode = "fit";
   App(); scrollToBoard();
   try {

@@ -111,6 +111,7 @@ module.exports = async (req, res) => {
     nonStop = false,
     maxTotalBudget = null,
     maxArrivalGapMinutes = null,
+    maxCandidates = null,
     limit = 12
   } = body;
 
@@ -166,7 +167,9 @@ module.exports = async (req, res) => {
 
   const real = provider !== "mock";
   const considered = destinations.length;
-  if (real) destinations = pickCandidates(destinations, codesA, codesB, REAL_CANDIDATES);
+  // A flexible-dates scan asks for fewer cities per date to keep each call short.
+  const nCand = Math.min(REAL_CANDIDATES, Math.floor(Number(maxCandidates)) || REAL_CANDIDATES);
+  if (real) destinations = pickCandidates(destinations, codesA, codesB, nCand);
   const amadeus = provider === "amadeus";
   const maxGap = Number(maxArrivalGapMinutes) > 0 ? Number(maxArrivalGapMinutes) : null;
   // Amadeus searches every airline per call and is rate limited: go gentler.

@@ -24,3 +24,9 @@ Frontend statico (`index.html`) + funzioni serverless Vercel in `api/`.
 ```
 npx vercel dev
 ```
+
+## Date flessibili
+"Non hai date precise? cerca la data più economica": si sceglie quanti mesi guardare (1-3), il giorno di partenza
+(giovedì, venerdì o sabato) e la durata (2, 3, 4 o 7 notti). Il sito lancia una ricerca per ogni data (massimo 10, due alla volta)
+con `maxCandidates=4` città ciascuna, mostra i risultati man mano e, toccando una data, apre la ricerca completa.
+Con Amadeus servono circa 8 chiamate per data, quindi fino a ~80 per una ricerca: tienilo presente per i limiti della chiave.
