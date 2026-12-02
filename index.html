@@ -140,9 +140,10 @@ button,input{font:inherit;color:inherit}
   .map-wrap{grid-column:1;grid-row:1;position:static}
   .pane{grid-column:1;grid-row:2}
 }
-.row[aria-pressed="false"] + .book{display:none}
-.book a{color:var(--ink)}
-.book{display:flex;flex-wrap:wrap;gap:4px 14px;padding:8px 18px 12px;margin:0;font-size:.9rem}
+.book{display:flex;flex-wrap:wrap;gap:8px;padding:10px 16px 16px 18px;margin:0;font-size:.9rem}
+.book a{display:inline-block;padding:7px 12px;border:1.5px solid var(--ink);border-radius:8px;color:var(--ink);font-weight:600;text-decoration:none}
+.book a:hover,.book a:focus-visible{background:var(--ink);color:#fff}
+.book span{color:#5b6b78;padding:7px 0}
 @media(max-width:720px){.tag{display:none}}
 @media(max-width:480px){.wrap{padding:0 18px}.row{padding-left:14px;padding-right:12px}}
 </style>
@@ -303,8 +304,10 @@ function row(it, i, labels) {
   const sa = el("i", { class: "sa" }), sb = el("i", { class: "sb" });
   sa.style.width = share + "%"; sb.style.width = (100 - share) + "%";
   // Booking links sit outside the row button (links can't nest in buttons).
-  const links = [[labels.a, A], [labels.b, B]].filter(([, l]) => l.link).map(([name, l]) =>
-    el("a", { class: "t", href: l.link, target: "_blank", rel: "noopener noreferrer" }, `${name} (${l.origin}-${l.destination})`));
+  const links = [[labels.a, A], [labels.b, B]].map(([name, l]) => l.link
+    ? el("a", { href: l.link, target: "_blank", rel: "noopener noreferrer" },
+        `Prenota il volo di ${name} (${l.origin} → ${l.destination})${l.airline ? ` su ${l.airline}` : ""} ↗`)
+    : (l.airline ? el("span", {}, `${name}: link di prenotazione non disponibile, cerca ${l.airline}`) : null));
   return el("li", {}, el("button", {
     type: "button", class: "row", "aria-pressed": String(i === state.sel), onclick: () => select(i)
   },
@@ -317,7 +320,7 @@ function row(it, i, labels) {
     legLine("b", labels.b, B, currency),
     el("span", { class: "split" }, sa, sb),
     el("span", { class: "gap" }, it.priceDiff === 0 ? "Spesa uguale" : `Differenza tra voi: ${fmt(it.priceDiff, currency)}`)),
-    links.length ? el("p", { class: "book" }, "Prenota: ", links) : null);
+    links.some(Boolean) ? el("p", { class: "book" }, links) : null);
 }
 function fillPane(pane) {
   listEl = null;
