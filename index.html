@@ -217,7 +217,7 @@ const reduceMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matche
 const state = {
   a: null, b: null, textA: "", textB: "", nameA: "Tu", nameB: "Lei / Lui",
   depart: plusDays(todayISO(), 30), ret: plusDays(todayISO(), 33),
-  roundTrip: true, nonStop: false, budget: "",
+  roundTrip: true, nonStop: false, sync: false, budget: "",
   loading: false, error: "", data: null, sel: 0, provider: null, cities: [], mapMode: "fit"
 };
 const cityByCode = new Map();
@@ -296,7 +296,14 @@ function legLine(side, name, l, currency) {
     el("span", { class: "leg-line" }),
     el("span", { class: "leg-name" }, name),
     el("span", { class: "leg-price" }, fmt(l.price, currency)),
-    el("span", { class: "leg-info" }, `da ${l.origin} a ${l.destination}, ${l.nonStop ? "diretto" : "con scalo"}, ${mins(l.durationMinutes)}${l.airline ? `, ${l.airline}` : ""}`));
+    el("span", { class: "leg-info" }, `da ${l.origin} a ${l.destination}, ${l.nonStop ? "diretto" : "con scalo"}, ${mins(l.durationMinutes)}${l.arrivesAt ? `, arrivo ${l.arrivesAt.slice(11, 16)}` : ""}${l.airline ? `, ${l.airline}` : ""}`));
+}
+const gapText = m => m <= 10 ? "alla stessa ora" : m < 60 ? `a ${m} minuti l'uno dall'altro` : `a ${Math.floor(m / 60)}h ${String(m % 60).padStart(2, "0")}m l'uno dall'altro`;
+function syncLine(it) {
+  if (it.arrivalGapMinutes == null) return null;
+  const parts = [`Arrivate ${gapText(it.arrivalGapMinutes)}`];
+  if (it.returnGapMinutes != null) parts.push(`ripartite ${gapText(it.returnGapMinutes)}`);
+  return el("span", { class: "gap sync" }, parts.join(", "), ".");
 }
 function row(it, i, labels) {
   const { destination: d, travelerA: A, travelerB: B, total, currency } = it;
@@ -319,7 +326,8 @@ function row(it, i, labels) {
     legLine("a", labels.a, A, currency),
     legLine("b", labels.b, B, currency),
     el("span", { class: "split" }, sa, sb),
-    el("span", { class: "gap" }, it.priceDiff === 0 ? "Spesa uguale" : `Differenza tra voi: ${fmt(it.priceDiff, currency)}`)),
+    el("span", { class: "gap" }, it.priceDiff === 0 ? "Spesa uguale" : `Differenza tra voi: ${fmt(it.priceDiff, currency)}`),
+    syncLine(it)),
     links.some(Boolean) ? el("p", { class: "book" }, links) : null);
 }
 function fillPane(pane) {
@@ -334,7 +342,7 @@ function fillPane(pane) {
   }
   const res = state.data.results;
   if (!res.length) {
-    pane.append(el("p", { class: "hint-box" }, "Nessuna città raggiungibile da entrambi con questi filtri. Prova ad alzare il budget o a includere i voli con scalo."));
+    pane.append(el("p", { class: "hint-box" }, `Nessuna città raggiungibile da entrambi con questi filtri. Prova ad alzare il budget, a includere i voli con scalo${state.sync ? " o a togliere il vincolo sugli orari di arrivo" : ""}.`));
     return;
   }
   const labels = { a: state.nameA.trim() || "Tu", b: state.nameB.trim() || "Lei / Lui" };
@@ -559,6 +567,7 @@ function paintCaption() {
 // ---------- provider badge (updated in place) ----------
 function paintProvider() {
   const b = document.getElementById("prov"), f = document.getElementById("foot-note");
+  const sl = document.getElementById("syncln"); if (sl) sl.hidden = state.provider !== "amadeus";
   if (b) { b.hidden = !state.provider; b.classList.toggle("live", isLive()); b.textContent = isLive() ? "Tariffe reali" : "Prezzi di prova"; }
   if (f) f.textContent = isLive() ? (state.provider === "amadeus" ? "Tariffe da Amadeus al momento della ricerca: il prezzo finale è quello sul sito di prenotazione." : state.provider === "travelpayouts" ? "Prezzi reali trovati di recente su Aviasales: sono indicativi, verifica prima di prenotare." : "Tariffe reali da Duffel.") : (state.testMode ? "Duffel è in modalità test: i prezzi non sono reali." : "Prezzi di prova. Con un fornitore reale collegato diventano tariffe vere.");
 }
@@ -604,11 +613,14 @@ function App(animate) {
   bud.addEventListener("input", e => { state.budget = e.target.value; eur.textContent = state.budget ? " €" : ""; });
   const tRT = el("button", { type: "button", class: "t", onclick: () => { state.roundTrip = !state.roundTrip; App(); } }, state.roundTrip ? "solo andata" : "Vuoi aggiungere il ritorno");
   const tNS = el("button", { type: "button", class: "t", onclick: () => { state.nonStop = !state.nonStop; App(); } }, state.nonStop ? "solo voli diretti" : "voli diretti e con scalo");
+  const tSync = el("button", { type: "button", class: "t", onclick: () => { state.sync = !state.sync; App(); } }, state.sync ? "arrivi entro 2 ore" : "arrivi a qualsiasi ora");
+  const syncLn = el("span", { class: "ln", id: "syncln" }, "Voglio ", tSync, ".");
+  syncLn.hidden = state.provider !== "amadeus";
   const when = el("p", { class: "when" },
     el("span", { class: "ln" }, "Si parte il ", dDep,
       state.roundTrip ? [" e si torna il ", dRet, ", oppure ", tRT, "."] : [", solo andata. ", tRT, "?"]),
     el("span", { class: "ln" }, "Budget totale per voi due: ", bud, eur),
-    el("span", { class: "ln" }, "Cerco ", tNS, "."));
+    el("span", { class: "ln" }, "Cerco ", tNS, "."), syncLn);
 
   wrap.append(el("form", { class: "ask", novalidate: "", onsubmit: e => { e.preventDefault(); run(); } }, title, when, go, warn));
 
@@ -652,7 +664,8 @@ async function run() {
     const res = await API.meeting({
       originA: state.a.codes, originB: state.b.codes, departDate: state.depart,
       returnDate: state.roundTrip ? state.ret : null, nonStop: state.nonStop,
-      maxTotalBudget: state.budget ? Number(state.budget) : null, limit: 12
+      maxTotalBudget: state.budget ? Number(state.budget) : null,
+      maxArrivalGapMinutes: state.sync ? 120 : null, limit: 12
     });
     state.data = res; if (res.provider) state.provider = res.provider;
   } catch (e) { state.error = e.message; }

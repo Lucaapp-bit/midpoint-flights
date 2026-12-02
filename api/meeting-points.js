@@ -1,7 +1,7 @@
 const { getAirport, distanceKm, primaryAirports, itCity, itCountry } = require("./_airports.js");
 const { priceLeg, providerName, isTestMode } = require("./_providers.js");
 const { farePerDestination, CITY_CODES } = require("./_travelpayouts.js");
-const { amadeusLeg, addAirlineNames } = require("./_amadeus.js");
+const { amadeusLeg, addAirlineNames, pickPair } = require("./_amadeus.js");
 
 const MAX_ORIGINS = 6;
 const REAL_CANDIDATES = 12; // cities priced with a live provider (each costs real API calls)
@@ -110,6 +110,7 @@ module.exports = async (req, res) => {
     returnDate,
     nonStop = false,
     maxTotalBudget = null,
+    maxArrivalGapMinutes = null,
     limit = 12
   } = body;
 
@@ -167,6 +168,7 @@ module.exports = async (req, res) => {
   const considered = destinations.length;
   if (real) destinations = pickCandidates(destinations, codesA, codesB, REAL_CANDIDATES);
   const amadeus = provider === "amadeus";
+  const maxGap = Number(maxArrivalGapMinutes) > 0 ? Number(maxArrivalGapMinutes) : null;
   // Amadeus searches every airline per call and is rate limited: go gentler.
   const CONCURRENCY = amadeus ? 3 : real ? 6 : 24;
   const startedAt = Date.now();
@@ -182,14 +184,19 @@ module.exports = async (req, res) => {
     while (cursor < destinations.length) {
       if (real && Date.now() - startedAt > REAL_DEADLINE_MS) { timedOut = true; return; }
       const dest = destinations[cursor++];
-      let fa, fb;
+      let fa, fb, gaps = {};
       if (amadeus) {
         const opts = { ...legOpts, destination: dest, deadline: startedAt + REAL_DEADLINE_MS };
         try {
-          [fa, fb] = await Promise.all([
+          const [ca, cb] = await Promise.all([
             amadeusLeg({ ...opts, origins: codesA }),
             amadeusLeg({ ...opts, origins: codesB })
           ]);
+          const pair = ca.length && cb.length ? pickPair(ca, cb, maxGap) : null;
+          if (pair) {
+            fa = pair.fa; fb = pair.fb;
+            gaps = { arrivalGapMinutes: pair.arrivalGapMinutes, returnGapMinutes: pair.returnGapMinutes };
+          }
         } catch (e) {
           console.error("[amadeus]", dest, e.message);
           failure = e;
@@ -222,7 +229,8 @@ module.exports = async (req, res) => {
         priceDiff: diff,
         fairness: Number(fairness.toFixed(2)),
         combinedDurationMinutes: (fa.durationMinutes || 0) + (fb.durationMinutes || 0),
-        bothNonStop: fa.nonStop && fb.nonStop
+        bothNonStop: fa.nonStop && fb.nonStop,
+        ...gaps
       });
     }
   };

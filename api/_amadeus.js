@@ -5,6 +5,7 @@ const { CITY_CODES } = require("./_travelpayouts.js");
 
 const gateway = () => process.env.AMADEUS_GATEWAY_URL || "https://api.amadeus.com";
 const TIMEOUT_MS = 12000;
+const CANDIDATES = 6; // offers kept per traveler and city
 
 // Errors that mean "the service is unusable", as opposed to "no fare on this route".
 class AmadeusError extends Error {
@@ -61,33 +62,49 @@ function boundMinutes(bound) {
   return Number.isFinite(m) ? m : null;
 }
 
-function cheapestOffer(results, nonStop) {
-  let best = null;
+// Up to `n` cheapest distinct offers (different arrival times), cheapest first.
+// Several are kept so two travelers can be matched on arrival time.
+function cheapestOffers(results, nonStop, n) {
+  const legs = [];
   for (const o of results) {
     const price = Number(o.fare && o.fare.itinerary_price && o.fare.itinerary_price.total_fare);
     // Totals are only comparable in one currency.
     if (!Number.isFinite(price) || o.fare.currency !== "EUR") continue;
     if (!o.bounds || !o.bounds.length || o.bounds.some((b) => !b.flights || !b.flights.length)) continue;
     if (nonStop && !o.bounds.every(isNonStop)) continue;
-    if (!best || price < best.price) best = { price, offer: o };
+    const out = o.bounds[0], back = o.bounds[1];
+    const last = out.flights[out.flights.length - 1];
+    legs.push({
+      price: Math.round(price),
+      currency: "EUR",
+      nonStop: o.bounds.every(isNonStop),
+      durationMinutes: boundMinutes(out),
+      origin: out.flights[0].origin.airport,
+      destination: last.destination.airport,
+      arrivesAt: last.arrives_at, // local time with offset, shown as returned
+      returnDepartsAt: back ? back.flights[0].departs_at : null,
+      airlineCode: o.merchant,
+      link: /^https?:\/\//i.test(o.deep_link || "") ? o.deep_link : null
+    });
   }
-  if (!best) return null;
-  const { offer } = best;
-  const out = offer.bounds[0];
-  return {
-    price: Math.round(best.price),
-    currency: "EUR",
-    nonStop: offer.bounds.every(isNonStop),
-    durationMinutes: boundMinutes(out),
-    origin: out.flights[0].origin.airport,
-    destination: out.flights[out.flights.length - 1].destination.airport,
-    airlineCode: offer.merchant,
-    link: /^https?:\/\//i.test(offer.deep_link || "") ? offer.deep_link : null
-  };
+  return dedupe(legs, n);
 }
 
-// Cheapest leg from one traveler's airports to a destination city.
-// -> leg, or null when there is no fare. Throws AmadeusError when calls fail.
+function dedupe(legs, n) {
+  legs.sort((x, y) => x.price - y.price);
+  const seen = new Set(), out = [];
+  for (const l of legs) {
+    const k = `${l.origin}|${l.arrivesAt}|${l.returnDepartsAt}`;
+    if (seen.has(k)) continue;
+    seen.add(k);
+    out.push(l);
+    if (out.length >= n) break;
+  }
+  return out;
+}
+
+// Cheapest offers from one traveler's airports to a destination city.
+// -> array of legs (empty when there is no fare). Throws AmadeusError when calls fail.
 async function amadeusLeg({ origins, destination, departDate, returnDate, nonStop, deadline }) {
   const to = destinationTerm(destination);
   const searches = originTerms(origins).map(async (from) => {
@@ -99,15 +116,34 @@ async function amadeusLeg({ origins, destination, departDate, returnDate, nonSto
       currency: "EUR", nonstop: String(!!nonStop), number_of_results: "20"
     };
     const json = await get("/api/v3/search/", params, deadline);
-    return cheapestOffer(json.results || [], nonStop);
+    return cheapestOffers(json.results || [], nonStop, CANDIDATES);
   });
   const settled = await Promise.allSettled(searches);
+  const legs = settled.flatMap((x) => (x.status === "fulfilled" ? x.value : []));
+  const failed = settled.find((x) => x.status === "rejected");
+  if (!legs.length && failed) throw failed.reason;
+  return dedupe(legs, CANDIDATES);
+}
+
+const gapMinutes = (x, y) => {
+  const d = Math.abs(Date.parse(x) - Date.parse(y)) / 60000;
+  return Number.isFinite(d) ? Math.round(d) : null;
+};
+
+// Cheapest pair of offers; with maxGap, only pairs whose arrivals at the
+// destination are at most maxGap minutes apart.
+function pickPair(candsA, candsB, maxGap) {
   let best = null;
-  for (const s of settled) {
-    if (s.status === "fulfilled" && s.value && (!best || s.value.price < best.price)) best = s.value;
+  for (const a of candsA) for (const b of candsB) {
+    const arrival = gapMinutes(a.arrivesAt, b.arrivesAt);
+    if (maxGap != null && (arrival == null || arrival > maxGap)) continue;
+    const ret = a.returnDepartsAt && b.returnDepartsAt ? gapMinutes(a.returnDepartsAt, b.returnDepartsAt) : null;
+    const total = a.price + b.price;
+    const rank = arrival == null ? Infinity : arrival;
+    if (!best || total < best.total || (total === best.total && rank < best.rank)) {
+      best = { fa: a, fb: b, total, rank, arrivalGapMinutes: arrival, returnGapMinutes: ret };
+    }
   }
-  const failed = settled.find((s) => s.status === "rejected");
-  if (!best && failed) throw failed.reason;
   return best;
 }
 
@@ -127,4 +163,4 @@ async function addAirlineNames(legs, deadline) {
   }
 }
 
-module.exports = { amadeusLeg, addAirlineNames };
+module.exports = { amadeusLeg, addAirlineNames, pickPair };
