@@ -113,7 +113,9 @@ async function amadeusLeg({ origins, destination, departDate, returnDate, nonSto
       destinations: returnDate ? `${to},${from}` : to,
       dates: returnDate ? `${departDate},${returnDate}` : departDate,
       locale: "it-IT", flow: "NETWORK", adults: "1", travel_class: "ECONOMY",
-      currency: "EUR", nonstop: String(!!nonStop), number_of_results: "20"
+      currency: "EUR", nonstop: String(!!nonStop), number_of_results: "10",
+      // MS and SV answer in 12-14 s (often with nothing) and slow every search down.
+      exclude_merchants: "MS,SV"
     };
     const json = await get("/api/v3/search/", params, deadline);
     return cheapestOffers(json.results || [], nonStop, CANDIDATES);

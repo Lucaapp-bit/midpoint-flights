@@ -4,7 +4,7 @@ const { farePerDestination, CITY_CODES } = require("./_travelpayouts.js");
 const { amadeusLeg, addAirlineNames, pickPair } = require("./_amadeus.js");
 
 const MAX_ORIGINS = 6;
-const REAL_CANDIDATES = 12; // cities priced with a live provider (each costs real API calls)
+const REAL_CANDIDATES = 16; // cities priced with a live provider (each costs real API calls)
 const REAL_DEADLINE_MS = 24000; // stay under the function limit and return what we have
 
 // Rank every city as a meeting point by geography alone: close to both
@@ -173,7 +173,7 @@ module.exports = async (req, res) => {
   const amadeus = provider === "amadeus";
   const maxGap = Number(maxArrivalGapMinutes) > 0 ? Number(maxArrivalGapMinutes) : null;
   // Amadeus searches every airline per call and is rate limited: go gentler.
-  const CONCURRENCY = amadeus ? 3 : real ? 6 : 24;
+  const CONCURRENCY = amadeus ? 5 : real ? 6 : 24;
   const startedAt = Date.now();
   let timedOut = false;
   const legOpts = { departDate, returnDate, nonStop };
@@ -182,6 +182,7 @@ module.exports = async (req, res) => {
 
   let failure = null;
   let priced = 0; // cities where both lookups completed
+  const miss = { noFlights: 0, noSync: 0, overBudget: 0, failed: 0 };
 
   const worker = async () => {
     while (cursor < destinations.length) {
@@ -196,6 +197,7 @@ module.exports = async (req, res) => {
             amadeusLeg({ ...opts, origins: codesB })
           ]);
           const pair = ca.length && cb.length ? pickPair(ca, cb, maxGap) : null;
+          if (!pair) { if (ca.length && cb.length) miss.noSync++; else miss.noFlights++; }
           if (pair) {
             fa = pair.fa; fb = pair.fb;
             gaps = { arrivalGapMinutes: pair.arrivalGapMinutes, returnGapMinutes: pair.returnGapMinutes };
@@ -203,6 +205,7 @@ module.exports = async (req, res) => {
         } catch (e) {
           console.error("[amadeus]", dest, e.message);
           failure = e;
+          miss.failed++;
           // A rejected or missing key fails every call: stop here.
           if (e.status === 400 || e.status === 401 || e.status === 403) cursor = destinations.length;
           continue;
@@ -217,7 +220,7 @@ module.exports = async (req, res) => {
       if (!fa || !fb) continue;
 
       const total = fa.price + fb.price;
-      if (maxTotalBudget && total > Number(maxTotalBudget)) continue;
+      if (maxTotalBudget && total > Number(maxTotalBudget)) { miss.overBudget++; continue; }
 
       const airport = getAirport(dest);
       const diff = Math.abs(fa.price - fb.price);
@@ -266,6 +269,7 @@ module.exports = async (req, res) => {
     searched: destinations.length,
     considered,
     partial: timedOut || !!failure,
+    miss,
     results: top
   });
 };

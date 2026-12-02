@@ -382,7 +382,13 @@ function fillPane(pane) {
   if (!state.data) return;
   const res = state.data.results;
   if (!res.length) {
-    pane.append(el("p", { class: "hint-box" }, `Nessuna città raggiungibile da entrambi con questi filtri. Prova ad alzare il budget, a includere i voli con scalo${state.sync ? " o a togliere il vincolo sugli orari di arrivo" : ""}.`));
+    const m = state.data.miss || {};
+    const why = m.overBudget ? "Ci sono voli, ma sopra il budget: alzalo."
+      : m.noSync ? "Ci sono voli, ma non arrivano negli orari scelti: allarga la differenza o togli il vincolo."
+      : state.nonStop ? "Senza scali non ci sono voli da entrambe le città: includi gli scali."
+      : state.data.partial ? "La ricerca non è arrivata a tutte le città: riprova."
+      : "Nessun volo da entrambe le città verso le destinazioni controllate: prova altre date.";
+    pane.append(el("p", { class: "hint-box" }, why));
     return;
   }
   const labels = { a: state.nameA.trim() || "Tu", b: state.nameB.trim() || "Lei / Lui" };
