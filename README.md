@@ -5,6 +5,10 @@ Frontend statico (`index.html`) + funzioni serverless Vercel in `api/`.
 
 ## Dati voli
 - Default: provider `mock` (prezzi deterministici basati sulla distanza).
+- Amadeus Travel Builder (ha la precedenza se la chiave è presente): imposta su Vercel `AMADEUS_API_KEY`
+  (variabile segreta; `AMADEUS_GATEWAY_URL` è opzionale, default `https://api.amadeus.com`). Offerte al momento
+  della ricerca, nome della compagnia e link di prenotazione. Accesso: https://eu1.ironcladapp.com/public-launch/6aaa463f6f95614fe0f6db9d
+  Per usare un altro provider tenendo la chiave: `FLIGHT_PROVIDER=travelpayouts|duffel|mock`.
 - Dati reali (consigliato): imposta su Vercel `TRAVELPAYOUTS_TOKEN` (gratuito, travelpayouts.com → Tools → Data API).
   Una chiamata per aeroporto di partenza restituisce i prezzi più bassi visti di recente verso tutto il mondo
   (dati in cache di Aviasales, non quotazioni live). Se manca il giorno esatto, allarga al mese.

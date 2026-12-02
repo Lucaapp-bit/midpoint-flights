@@ -1,6 +1,7 @@
 const { getAirport, distanceKm, primaryAirports, itCity, itCountry } = require("./_airports.js");
 const { priceLeg, providerName, isTestMode } = require("./_providers.js");
 const { farePerDestination, CITY_CODES } = require("./_travelpayouts.js");
+const { amadeusLeg, addAirlineNames } = require("./_amadeus.js");
 
 const MAX_ORIGINS = 6;
 const REAL_CANDIDATES = 12; // cities priced with a live provider (each costs real API calls)
@@ -165,21 +166,44 @@ module.exports = async (req, res) => {
   const real = provider !== "mock";
   const considered = destinations.length;
   if (real) destinations = pickCandidates(destinations, codesA, codesB, REAL_CANDIDATES);
-  const CONCURRENCY = real ? 6 : 24;
+  const amadeus = provider === "amadeus";
+  // Amadeus searches every airline per call and is rate limited: go gentler.
+  const CONCURRENCY = amadeus ? 3 : real ? 6 : 24;
   const startedAt = Date.now();
   let timedOut = false;
   const legOpts = { departDate, returnDate, nonStop };
   const results = [];
   let cursor = 0;
 
+  let failure = null;
+  let priced = 0; // cities where both lookups completed
+
   const worker = async () => {
     while (cursor < destinations.length) {
       if (real && Date.now() - startedAt > REAL_DEADLINE_MS) { timedOut = true; return; }
       const dest = destinations[cursor++];
-      const [fa, fb] = await Promise.all([
-        cheapestLeg(codesA, dest, legOpts),
-        cheapestLeg(codesB, dest, legOpts)
-      ]);
+      let fa, fb;
+      if (amadeus) {
+        const opts = { ...legOpts, destination: dest, deadline: startedAt + REAL_DEADLINE_MS };
+        try {
+          [fa, fb] = await Promise.all([
+            amadeusLeg({ ...opts, origins: codesA }),
+            amadeusLeg({ ...opts, origins: codesB })
+          ]);
+        } catch (e) {
+          console.error("[amadeus]", dest, e.message);
+          failure = e;
+          // A rejected or missing key fails every call: stop here.
+          if (e.status === 400 || e.status === 401 || e.status === 403) cursor = destinations.length;
+          continue;
+        }
+      } else {
+        [fa, fb] = await Promise.all([
+          cheapestLeg(codesA, dest, legOpts),
+          cheapestLeg(codesB, dest, legOpts)
+        ]);
+      }
+      priced++;
       if (!fa || !fb) continue;
 
       const total = fa.price + fb.price;
@@ -209,12 +233,20 @@ module.exports = async (req, res) => {
     return res.status(500).json({ error: "Errore nel calcolo dei prezzi." });
   }
 
+  if (failure && !priced) {
+    return res.status(502).json({ error: "Il servizio dei prezzi non risponde. Riprova tra poco." });
+  }
+
   results.sort(
     (x, y) =>
       x.total - y.total ||
       y.fairness - x.fairness ||
       x.combinedDurationMinutes - y.combinedDurationMinutes
   );
+  const top = results.slice(0, Number(limit));
+  if (amadeus) {
+    await addAirlineNames(top.flatMap((r) => [r.travelerA, r.travelerB]), Date.now() + 3000);
+  }
 
   res.status(200).json({
     count: results.length,
@@ -222,7 +254,7 @@ module.exports = async (req, res) => {
     real: real && !isTestMode(),
     searched: destinations.length,
     considered,
-    partial: timedOut,
-    results: results.slice(0, Number(limit))
+    partial: timedOut || !!failure,
+    results: top
   });
 };

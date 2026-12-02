@@ -45,13 +45,16 @@ function mockPrice({ origin, destination, departDate, returnDate, nonStop }) {
 }
 
 // FLIGHT_PROVIDER picks one explicitly; otherwise whichever token is present
-// (Travelpayouts first: it covers the whole world in one call per origin).
+// (Amadeus first: live offers with booking links; then Travelpayouts, then Duffel).
 function providerName() {
   const kind = (process.env.FLIGHT_PROVIDER || "").toLowerCase();
   const tp = !!process.env.TRAVELPAYOUTS_TOKEN, df = !!process.env.DUFFEL_TOKEN;
+  const am = !!process.env.AMADEUS_API_KEY;
   if (kind === "mock") return "mock";
+  if (kind === "amadeus" && am) return "amadeus";
   if (kind === "duffel" && df) return "duffel";
   if (kind === "travelpayouts" && tp) return "travelpayouts";
+  if (!kind && am) return "amadeus";
   if (!kind && tp) return "travelpayouts";
   if (!kind && df) return "duffel";
   return "mock";

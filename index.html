@@ -140,6 +140,9 @@ button,input{font:inherit;color:inherit}
   .map-wrap{grid-column:1;grid-row:1;position:static}
   .pane{grid-column:1;grid-row:2}
 }
+.row[aria-pressed="false"] + .book{display:none}
+.book a{color:var(--ink)}
+.book{display:flex;flex-wrap:wrap;gap:4px 14px;padding:8px 18px 12px;margin:0;font-size:.9rem}
 @media(max-width:720px){.tag{display:none}}
 @media(max-width:480px){.wrap{padding:0 18px}.row{padding-left:14px;padding-right:12px}}
 </style>
@@ -292,13 +295,16 @@ function legLine(side, name, l, currency) {
     el("span", { class: "leg-line" }),
     el("span", { class: "leg-name" }, name),
     el("span", { class: "leg-price" }, fmt(l.price, currency)),
-    el("span", { class: "leg-info" }, `da ${l.origin} a ${l.destination}, ${l.nonStop ? "diretto" : "con scalo"}, ${mins(l.durationMinutes)}`));
+    el("span", { class: "leg-info" }, `da ${l.origin} a ${l.destination}, ${l.nonStop ? "diretto" : "con scalo"}, ${mins(l.durationMinutes)}${l.airline ? `, ${l.airline}` : ""}`));
 }
 function row(it, i, labels) {
   const { destination: d, travelerA: A, travelerB: B, total, currency } = it;
   const share = (A.price / total) * 100;
   const sa = el("i", { class: "sa" }), sb = el("i", { class: "sb" });
   sa.style.width = share + "%"; sb.style.width = (100 - share) + "%";
+  // Booking links sit outside the row button (links can't nest in buttons).
+  const links = [[labels.a, A], [labels.b, B]].filter(([, l]) => l.link).map(([name, l]) =>
+    el("a", { class: "t", href: l.link, target: "_blank", rel: "noopener noreferrer" }, `${name} (${l.origin}-${l.destination})`));
   return el("li", {}, el("button", {
     type: "button", class: "row", "aria-pressed": String(i === state.sel), onclick: () => select(i)
   },
@@ -310,7 +316,8 @@ function row(it, i, labels) {
     legLine("a", labels.a, A, currency),
     legLine("b", labels.b, B, currency),
     el("span", { class: "split" }, sa, sb),
-    el("span", { class: "gap" }, it.priceDiff === 0 ? "Spesa uguale" : `Differenza tra voi: ${fmt(it.priceDiff, currency)}`)));
+    el("span", { class: "gap" }, it.priceDiff === 0 ? "Spesa uguale" : `Differenza tra voi: ${fmt(it.priceDiff, currency)}`)),
+    links.length ? el("p", { class: "book" }, "Prenota: ", links) : null);
 }
 function fillPane(pane) {
   listEl = null;
@@ -330,7 +337,7 @@ function fillPane(pane) {
   const labels = { a: state.nameA.trim() || "Tu", b: state.nameB.trim() || "Lei / Lui" };
   pane.append(el("p", { class: "pane-h" },
     (state.data.searched && state.data.searched < state.data.considered
-      ? `Ho confrontato le ${state.data.searched} città più adatte (su ${state.data.considered}) con tariffe vere${state.data.partial ? ", ma il tempo è finito prima di controllarle tutte" : ""}. Le ${res.length} più economiche:`
+      ? `Ho confrontato le ${state.data.searched} città più adatte (su ${state.data.considered}) con tariffe vere${state.data.partial ? ", ma non sono riuscito a controllarle tutte" : ""}. Le ${res.length} più economiche:`
       : `${state.data.count} città raggiungibili da entrambi. Ecco le ${res.length} più economiche.`),
     el("small", {}, `Prezzi per persona, ${state.roundTrip ? "andata e ritorno" : "sola andata"}.`)));
   const list = el("ol", { class: "list" });
@@ -550,7 +557,7 @@ function paintCaption() {
 function paintProvider() {
   const b = document.getElementById("prov"), f = document.getElementById("foot-note");
   if (b) { b.hidden = !state.provider; b.classList.toggle("live", isLive()); b.textContent = isLive() ? "Tariffe reali" : "Prezzi di prova"; }
-  if (f) f.textContent = isLive() ? (state.provider === "travelpayouts" ? "Prezzi reali trovati di recente su Aviasales: sono indicativi, verifica prima di prenotare." : "Tariffe reali da Duffel.") : (state.testMode ? "Duffel è in modalità test: i prezzi non sono reali." : "Prezzi di prova. Con un fornitore reale collegato diventano tariffe vere.");
+  if (f) f.textContent = isLive() ? (state.provider === "amadeus" ? "Tariffe da Amadeus al momento della ricerca: il prezzo finale è quello sul sito di prenotazione." : state.provider === "travelpayouts" ? "Prezzi reali trovati di recente su Aviasales: sono indicativi, verifica prima di prenotare." : "Tariffe reali da Duffel.") : (state.testMode ? "Duffel è in modalità test: i prezzi non sono reali." : "Prezzi di prova. Con un fornitore reale collegato diventano tariffe vere.");
 }
 
 // ---------- page ----------
