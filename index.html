@@ -607,23 +607,7 @@ function App(animate) {
     el("span", { class: "ln" }, "Budget totale per voi due: ", bud, eur),
     el("span", { class: "ln" }, "Cerco ", tNS, "."));
 
-  const nA = el("input", { value: state.nameA, "aria-label": "Nome del primo viaggiatore" });
-  const nB = el("input", { value: state.nameB, "aria-label": "Nome del secondo viaggiatore" });
-  nA.addEventListener("input", e => { state.nameA = e.target.value; });
-  nB.addEventListener("input", e => { state.nameB = e.target.value; });
-  const names = el("p", { class: "names" },
-    "Nei risultati vi chiamo",
-    el("label", {}, el("span", { class: "sw a" }), nA), "e",
-    el("label", {}, el("span", { class: "sw b" }), nB));
-
-  const ex = el("p", { class: "try" }, "Per provare: ");
-  EXAMPLES.forEach(([x, y], i) => {
-    ex.append(el("button", { type: "button", class: "t", onclick: () => useExample(x, y) }, `${x} e ${y}`));
-    if (i < EXAMPLES.length - 1) ex.append(", ");
-  });
-  ex.append(".");
-
-  wrap.append(el("form", { class: "ask", novalidate: "", onsubmit: e => { e.preventDefault(); run(); } }, title, when, names, go, warn, ex));
+  wrap.append(el("form", { class: "ask", novalidate: "", onsubmit: e => { e.preventDefault(); run(); } }, title, when, go, warn));
 
   // map + results
   const pane = el("div", { class: "pane" });
