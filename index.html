@@ -159,6 +159,13 @@ select.pill{padding-right:32px;font-weight:550;cursor:pointer;background-repeat:
 .book a:active{transform:scale(.98)}
 .book .carwrap{display:inline-flex;align-items:center;gap:8px;padding:0}
 .book .car-d{padding:0;color:var(--ink-2);font-size:.85rem}
+.extras{margin:0;padding:0 18px 16px}
+.extras summary{cursor:pointer;color:var(--ink-2);font-size:.9rem;font-weight:600;min-height:32px;display:flex;align-items:center}
+.extras-body{padding-top:6px;font-size:.9rem;color:var(--ink-2)}
+.extras .wx{margin:0 0 8px;color:var(--ink);font-weight:600}
+.acts{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.acts a{color:var(--ink);font-weight:600}
+.act-m{display:block;font-size:.82rem;color:var(--ink-2)}
 .book span{padding:6px 0;color:var(--ink-2);font-size:.88rem}
 .dot{flex:none;width:8px;height:8px;margin-right:8px;border-radius:50%}
 .dot.a{background:var(--a)}
@@ -366,6 +373,30 @@ function row(it, i, labels) {
     "Noleggia un'auto a ", d.city, el("span", { class: "sr" }, " su Hertz (si apre in una nuova scheda)"));
   const carDates = state.depart ? el("span", { class: "car-d" }, `${dShort(state.depart)}${state.roundTrip && state.ret ? ` – ${dShort(state.ret)}` : ""}`) : null;
   links.push(el("span", { class: "carwrap" }, car, carDates));
+  const extras = el("details", { class: "extras" }, el("summary", {}, "Meteo e cose da fare"));
+  const body = el("div", { class: "extras-body" });
+  let loaded = false;
+  extras.addEventListener("toggle", async () => {
+    if (!extras.open || loaded) return;
+    loaded = true;
+    body.textContent = "Carico…";
+    try {
+      const q = new URLSearchParams({ code: d.code, from: state.depart || "", to: (state.roundTrip && state.ret) || state.depart || "" });
+      const r = await fetch(`/api/extras?${q}`);
+      const x = await r.json();
+      body.textContent = "";
+      const w = x.weather;
+      if (w) body.append(el("p", { class: "wx" },
+        `${w.typical ? "Di solito " : ""}${w.min}°–${w.max}°C`,
+        w.rainyDays ? `, pioggia ${w.rainyDays} ${w.rainyDays === 1 ? "giorno" : "giorni"} su ${w.days}` : ", quasi sempre asciutto"));
+      const acts = (x.activities || []).map(a => el("li", {},
+        a.link ? el("a", { href: a.link, target: "_blank", rel: "noopener noreferrer" }, a.title) : a.title,
+        el("span", { class: "act-m" }, [a.price != null ? `da ${fmt(a.price, a.currency)}` : "", a.rating ? `★ ${a.rating}` : ""].filter(Boolean).join("  "))));
+      if (acts.length) body.append(el("ul", { class: "acts" }, acts));
+      if (!w && !acts.length) body.textContent = "Nessuna informazione disponibile per questa città.";
+    } catch { body.textContent = "Nessuna informazione disponibile per questa città."; loaded = false; }
+  });
+  extras.append(body);
   return el("li", {}, el("button", {
     type: "button", class: "row", "aria-pressed": String(i === state.sel), onclick: () => select(i)
   },
@@ -379,7 +410,7 @@ function row(it, i, labels) {
     el("span", { class: "split" }, sa, sb),
     el("span", { class: "gap" }, it.priceDiff === 0 ? "Spesa uguale" : `Differenza tra voi: ${fmt(it.priceDiff, currency)}`),
     syncLine(it)),
-    links.some(Boolean) ? el("p", { class: "book" }, links) : null);
+    links.some(Boolean) ? el("p", { class: "book" }, links) : null, extras);
 }
 function fillPane(pane) {
   listEl = null;
