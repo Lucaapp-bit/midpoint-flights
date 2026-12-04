@@ -58,13 +58,13 @@ async function activities(airport) {
 }
 
 module.exports = async (req, res) => {
-  const { code, from, to } = req.query || {};
+  const { code, from, to, only } = req.query || {};
   const airport = code ? getAirport(String(code).toUpperCase()) : null;
   if (!airport || !DATE.test(from || "")) return res.status(400).json({ error: "Servono code e from." });
   const end = DATE.test(to || "") ? to : from;
   const [w, a] = await Promise.allSettled([
-    weather(airport.lat, airport.lon, from, end),
-    activities(airport)
+    only === "activities" ? null : weather(airport.lat, airport.lon, from, end),
+    only === "weather" ? [] : activities(airport)
   ]);
   res.setHeader("Cache-Control", "s-maxage=3600, stale-while-revalidate=86400");
   res.status(200).json({

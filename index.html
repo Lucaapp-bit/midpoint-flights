@@ -185,6 +185,52 @@ select.pill{padding-right:32px;font-weight:550;cursor:pointer;background-repeat:
 
 .foot{border-top:1px solid var(--line);padding:22px 0 44px;display:flex;justify-content:space-between;gap:12px 24px;flex-wrap:wrap;color:var(--ink-2);font-size:.85rem}
 
+
+/* ---------- result cards ---------- */
+.list.cards{background:none;box-shadow:none;border-radius:0;overflow:visible;display:grid;gap:14px}
+.cards>li{background:var(--surface);border-radius:22px;box-shadow:var(--shadow);border:0;overflow:hidden;transition:box-shadow .2s var(--ease),transform .2s var(--ease)}
+.cards>li+li{border-top:0}
+.cards>li:hover{background:var(--surface);transform:translateY(-1px)}
+.cards>li:has(>.row[aria-pressed="true"]){background:var(--surface);box-shadow:0 0 0 2px var(--ink),var(--shadow)}
+.rowx{display:grid;grid-template-columns:104px minmax(0,1fr) auto;gap:16px;padding:14px 18px 6px 14px;align-items:stretch}
+.rowx .rmain{display:block;min-width:0;padding-top:4px}
+.rowx .rmain .leg{margin-top:8px;font-size:.9rem}
+.rowx .rmain .leg-info{font-size:.8rem}
+.rprice{display:flex;flex-direction:column;align-items:flex-end;justify-content:flex-start;text-align:right;min-width:92px;padding-top:4px}
+.rprice .split{width:84px;margin:12px 0 6px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.chip{display:inline-block;padding:3px 9px;border-radius:999px;background:var(--fill);font-size:.76rem;font-weight:600;color:var(--ink-2)}
+.wtile{position:relative;display:flex;flex-direction:column;align-items:flex-start;justify-content:space-between;min-height:132px;padding:12px;border-radius:16px;color:#fff;overflow:hidden;transition:background .4s}
+.wtile::after{content:"";position:absolute;right:-26px;top:-26px;width:90px;height:90px;border-radius:50%;background:rgba(255,255,255,.16)}
+.wtile.none{background:var(--fill);color:var(--ink-2);align-items:center;justify-content:center}
+.wtile.none::after{display:none}
+@media(prefers-reduced-motion:no-preference){.wtile.none{animation:pulse 1.4s ease-in-out infinite}}
+.wt-code{font:650 1.3rem/1 var(--display);letter-spacing:.04em}
+.wt-ico{width:30px;height:30px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;position:relative;z-index:1}
+.wt-max{font:650 2.1rem/1 var(--display);letter-spacing:-.03em;position:relative;z-index:1}
+.wt-min{font-size:.78rem;font-weight:600;opacity:.85;margin-top:-6px;position:relative;z-index:1}
+.wt-drops{display:flex;gap:4px;position:relative;z-index:1}
+.wt-drops i{width:6px;height:9px;border-radius:50% 50% 50% 50%/60% 60% 40% 40%;border:1.5px solid currentColor;opacity:.55}
+.wt-drops i.on{background:currentColor;opacity:1}
+.wtile.ice{background:linear-gradient(160deg,#2B59C3,#6FA8F5)}
+.wtile.cool{background:linear-gradient(160deg,#1B6F86,#58BCC4)}
+.wtile.mild{background:linear-gradient(160deg,#2B8F5F,#A5D46A);color:#082414}
+.wtile.warm{background:linear-gradient(160deg,#F08A1F,#FFD066);color:#2A1600}
+.wtile.hot{background:linear-gradient(160deg,#D93A33,#FF9658)}
+.cards .book{padding:8px 18px 14px 14px}
+.cards .book a.cta{background:var(--ink);color:#fff}
+.cards .book a.cta:hover{background:#1c3550}
+.cards .book a.alt{background:transparent;box-shadow:inset 0 0 0 1.5px var(--fill-2)}
+.cards .book a.alt:hover{background:var(--ink);color:#fff}
+.cards .extras{padding:0 18px 16px 14px}
+.cards .extras summary{background:transparent;padding:0;min-height:32px;color:var(--ink-2)}
+.cards .extras summary:hover{background:transparent;color:var(--ink)}
+@media(max-width:640px){
+  .rowx{grid-template-columns:88px minmax(0,1fr);row-gap:10px}
+  .rprice{grid-column:1/-1;flex-direction:row;align-items:baseline;justify-content:space-between;gap:10px;text-align:left;padding-top:0}
+  .rprice .split{display:none}
+  .wtile{min-height:112px}
+}
 @media(max-width:900px){
   .board{grid-template-columns:minmax(0,1fr);grid-template-areas:"ctl" "map" "pane"}
   .map-wrap{position:static;margin-top:28px}
@@ -362,21 +408,55 @@ function syncLine(it) {
   if (it.returnGapMinutes != null) parts.push(`ripartite ${gapText(it.returnGapMinutes)}`);
   return el("span", { class: "gap sync" }, parts.join(", "), ".");
 }
+// ---------- weather tile: colour = how warm it is ----------
+const WX = new Map();
+const wxFetch = (code, from, to) => {
+  const k = `${code}|${from}|${to}`;
+  if (!WX.has(k)) WX.set(k, fetch(`/api/extras?${new URLSearchParams({ code, from, to, only: "weather" })}`)
+    .then(r => r.json()).then(x => x.weather || null).catch(() => null));
+  return WX.get(k);
+};
+const ICON = {
+  sun: '<circle cx="14" cy="14" r="5"/><path d="M14 3v3M14 22v3M3 14h3M22 14h3M6.2 6.2l2.1 2.1M19.7 19.7l2.1 2.1M6.2 21.8l2.1-2.1M19.7 8.3l2.1-2.1"/>',
+  cloud: '<path d="M8 20a4.5 4.5 0 0 1-.5-9A6.5 6.5 0 0 1 20 9.5 5 5 0 0 1 20.5 20z"/>',
+  rain: '<path d="M8 15a4.5 4.5 0 0 1-.5-9A6.5 6.5 0 0 1 20 4.5 5 5 0 0 1 20.5 15z"/><path d="M9 19l-1.5 4M14 19l-1.5 4M19 19l-1.5 4"/>'
+};
+const tone = t => t < 6 ? "ice" : t < 13 ? "cool" : t < 20 ? "mild" : t < 27 ? "warm" : "hot";
+function paintTile(tile, w) {
+  tile.className = "wtile";
+  if (!w) { tile.classList.add("none"); tile.replaceChildren(el("span", { class: "wt-code" }, tile.dataset.code)); return; }
+  const icon = w.rainyDays / w.days >= 0.4 ? "rain" : w.max >= 17 ? "sun" : "cloud";
+  tile.classList.add(tone(w.max));
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  svg.setAttribute("viewBox", "0 0 28 28"); svg.setAttribute("class", "wt-ico"); svg.setAttribute("aria-hidden", "true");
+  svg.innerHTML = ICON[icon];
+  const drops = el("span", { class: "wt-drops", "aria-hidden": "true" },
+    Array.from({ length: Math.min(w.days, 7) }, (_, k) => el("i", { class: k < Math.min(w.rainyDays, 7) ? "on" : "" })));
+  tile.replaceChildren(
+    svg,
+    el("span", { class: "wt-max" }, `${w.max}°`),
+    el("span", { class: "wt-min" }, `min ${w.min}°`),
+    drops,
+    el("span", { class: "sr" }, `${w.typical ? "Di solito" : "Previsto"} ${w.min} - ${w.max} gradi, pioggia ${w.rainyDays} giorni su ${w.days}`));
+  tile.title = `${w.typical ? "Clima tipico di quei giorni" : "Previsioni"}: ${w.min}°–${w.max}°C, pioggia ${w.rainyDays} giorni su ${w.days}`;
+}
 function row(it, i, labels) {
   const { destination: d, travelerA: A, travelerB: B, total, currency } = it;
   const share = (A.price / total) * 100;
   const sa = el("i", { class: "sa" }), sb = el("i", { class: "sb" });
   sa.style.width = share + "%"; sb.style.width = (100 - share) + "%";
-  // Booking links sit outside the row button (links can't nest in buttons).
-  const links = [[labels.a, A, "a"], [labels.b, B, "b"]].map(([name, l, side]) => l.link
-    ? el("a", { href: l.link, target: "_blank", rel: "noopener noreferrer" }, el("i", { class: `dot ${side}`, "aria-hidden": "true" }),
-        `Volo da ${name}`, el("span", { class: "sr" }, `${l.airline ? ` con ${l.airline}` : ""}, prenota (si apre in una nuova scheda)`))
-    : (l.airline ? el("span", {}, `Volo da ${name}: cerca ${l.airline} sul suo sito`) : null));
   const dShort = x => x ? new Date(x + "T00:00:00Z").toLocaleDateString("it-IT", { day: "numeric", month: "short", timeZone: "UTC" }) : "";
   const span = state.depart ? `${dShort(state.depart)}${state.roundTrip && state.ret ? ` – ${dShort(state.ret)}` : ""}` : "";
-  links.push(el("a", { class: "car", href: "https://www.hertz.com/rentacar/reservation/", target: "_blank", rel: "noopener noreferrer" },
+  const tile = el("span", { class: "wtile none", "data-code": d.code }, el("span", { class: "wt-code" }, d.code));
+  if (state.depart) wxFetch(d.code, state.depart, (state.roundTrip && state.ret) || state.depart).then(w => paintTile(tile, w));
+  // Booking links sit outside the row button (links can't nest in buttons).
+  const links = [[labels.a, A, "a"], [labels.b, B, "b"]].map(([name, l, side]) => l.link
+    ? el("a", { class: "cta", href: l.link, target: "_blank", rel: "noopener noreferrer" }, el("i", { class: `dot ${side}`, "aria-hidden": "true" }),
+        `Volo da ${name}`, el("span", { class: "sr" }, `${l.airline ? ` con ${l.airline}` : ""}, prenota (si apre in una nuova scheda)`))
+    : (l.airline ? el("span", {}, `Volo da ${name}: cerca ${l.airline} sul suo sito`) : null));
+  links.push(el("a", { class: "alt", href: "https://www.hertz.com/rentacar/reservation/", target: "_blank", rel: "noopener noreferrer" },
     `Noleggio auto: ${d.city}${span ? `, ${span}` : ""}`, el("span", { class: "sr" }, " su Hertz (si apre in una nuova scheda)")));
-  const extras = el("details", { class: "extras" }, el("summary", {}, "Meteo e cose da fare"));
+  const extras = el("details", { class: "extras" }, el("summary", {}, "Cosa fare in città"));
   const body = el("div", { class: "extras-body" });
   let loaded = false;
   extras.addEventListener("toggle", async () => {
@@ -384,36 +464,36 @@ function row(it, i, labels) {
     loaded = true;
     body.textContent = "Carico…";
     try {
-      const q = new URLSearchParams({ code: d.code, from: state.depart || "", to: (state.roundTrip && state.ret) || state.depart || "" });
-      const r = await fetch(`/api/extras?${q}`);
-      const x = await r.json();
+      const q = new URLSearchParams({ code: d.code, from: state.depart || "", to: (state.roundTrip && state.ret) || state.depart || "", only: "activities" });
+      const x = await (await fetch(`/api/extras?${q}`)).json();
       body.textContent = "";
-      const w = x.weather;
-      if (w) body.append(el("p", { class: "wx" },
-        `${w.typical ? "Di solito " : ""}${w.min}°–${w.max}°C`,
-        w.rainyDays ? `, pioggia ${w.rainyDays} ${w.rainyDays === 1 ? "giorno" : "giorni"} su ${w.days}` : ", quasi sempre asciutto"));
       const acts = (x.activities || []).map(a => el("li", {},
         a.link ? el("a", { href: a.link, target: "_blank", rel: "noopener noreferrer" }, a.title) : a.title,
         el("span", { class: "act-m" }, [a.price != null ? `da ${fmt(a.price, a.currency)}` : "", a.rating ? `★ ${a.rating}` : ""].filter(Boolean).join("  "))));
       if (acts.length) body.append(el("ul", { class: "acts" }, acts));
-      if (!w && !acts.length) body.textContent = "Nessuna informazione disponibile per questa città.";
-    } catch { body.textContent = "Nessuna informazione disponibile per questa città."; loaded = false; }
+      else body.textContent = "Nessuna attività disponibile per questa città.";
+    } catch { body.textContent = "Nessuna attività disponibile per questa città."; loaded = false; }
   });
   extras.append(body);
-  return el("li", {}, el("button", {
-    type: "button", class: "row", "aria-pressed": String(i === state.sel), onclick: () => select(i)
+  const chips = [it.bothNonStop ? "Voli diretti" : "Con scalo", it.arrivalGapMinutes != null ? `Arrivi ${gapText(it.arrivalGapMinutes)}` : null].filter(Boolean);
+  return el("li", { class: "card" }, el("button", {
+    type: "button", class: "row rowx", "aria-pressed": String(i === state.sel), onclick: () => select(i)
   },
-    el("span", { class: "row-head" },
+    tile,
+    el("span", { class: "rmain" },
       el("span", { class: "row-place" },
         el("span", { class: "row-city" }, d.city), i === 0 ? el("span", { class: "best" }, "la più economica") : null,
         el("span", { class: "row-country" }, d.country)),
-      el("span", { class: "row-price" }, el("span", { class: "row-total" }, fmt(total, currency)), el("span", { class: "row-sub" }, "in due"))),
-    legLine("a", labels.a, A, currency),
-    legLine("b", labels.b, B, currency),
-    el("span", { class: "split" }, sa, sb),
-    el("span", { class: "gap" }, it.priceDiff === 0 ? "Spesa uguale" : `Differenza tra voi: ${fmt(it.priceDiff, currency)}`),
-    syncLine(it)),
-    links.some(Boolean) ? el("p", { class: "book" }, links) : null, extras);
+      el("span", { class: "chips" }, chips.map(c => el("span", { class: "chip" }, c))),
+      legLine("a", labels.a, A, currency),
+      legLine("b", labels.b, B, currency)),
+    el("span", { class: "rprice" },
+      el("span", { class: "row-total" }, fmt(total, currency)),
+      el("span", { class: "row-sub" }, "in due"),
+      el("span", { class: "split" }, sa, sb),
+      el("span", { class: "gap" }, it.priceDiff === 0 ? "Spesa uguale" : `Differenza ${fmt(it.priceDiff, currency)}`))),
+    el("p", { class: "book" }, links),
+    extras);
 }
 function fillPane(pane) {
   listEl = null;
@@ -438,7 +518,7 @@ function fillPane(pane) {
       ? `Ho confrontato ${state.data.searched} città con tariffe vere: ${res.length === 1 ? "questa è la più economica" : `ecco le ${res.length} più economiche`}.`
       : `${state.data.count} ${state.data.count === 1 ? "città raggiungibile" : "città raggiungibili"} da entrambi${res.length === 1 ? "." : `: ecco le ${res.length} più economiche.`}`),
     el("small", {}, `Prezzi a persona, ${state.roundTrip ? "andata e ritorno" : "sola andata"}.`)));
-  const list = el("ol", { class: "list" });
+  const list = el("ol", { class: "list cards" });
   res.forEach((it, i) => list.append(row(it, i, labels)));
   pane.append(list);
   listEl = list;
