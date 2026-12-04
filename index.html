@@ -160,8 +160,12 @@ select.pill{padding-right:32px;font-weight:550;cursor:pointer;background-repeat:
 .book .carwrap{display:inline-flex;align-items:center;gap:8px;padding:0}
 .book .car-d{padding:0;color:var(--ink-2);font-size:.85rem}
 .extras{margin:0;padding:0 18px 16px}
-.extras summary{cursor:pointer;color:var(--ink-2);font-size:.9rem;font-weight:600;min-height:32px;display:flex;align-items:center}
-.extras-body{padding-top:6px;font-size:.9rem;color:var(--ink-2)}
+.extras summary{cursor:pointer;list-style:none;color:var(--ink);font-size:.9rem;font-weight:600;min-height:38px;display:inline-flex;align-items:center;gap:8px;padding:0 14px;border-radius:999px;background:var(--fill)}
+.extras summary::-webkit-details-marker{display:none}
+.extras summary::after{content:"";width:7px;height:7px;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg) translateY(-2px);transition:transform .2s var(--ease)}
+.extras[open] summary::after{transform:rotate(225deg)}
+.extras summary:hover{background:var(--ink);color:#fff}
+.extras-body{padding-top:12px;font-size:.9rem;color:var(--ink-2)}
 .extras .wx{margin:0 0 8px;color:var(--ink);font-weight:600}
 .acts{list-style:none;margin:0;padding:0;display:grid;gap:8px}
 .acts a{color:var(--ink);font-weight:600}
@@ -366,13 +370,12 @@ function row(it, i, labels) {
   // Booking links sit outside the row button (links can't nest in buttons).
   const links = [[labels.a, A, "a"], [labels.b, B, "b"]].map(([name, l, side]) => l.link
     ? el("a", { href: l.link, target: "_blank", rel: "noopener noreferrer" }, el("i", { class: `dot ${side}`, "aria-hidden": "true" }),
-        `Prenota il volo di ${name}`, el("span", { class: "sr" }, `${l.airline ? ` su ${l.airline}` : ""} (si apre in una nuova scheda)`))
-    : (l.airline ? el("span", {}, `${name}: link di prenotazione non disponibile, cerca ${l.airline}`) : null));
+        `Volo da ${name}`, el("span", { class: "sr" }, `${l.airline ? ` con ${l.airline}` : ""}, prenota (si apre in una nuova scheda)`))
+    : (l.airline ? el("span", {}, `Volo da ${name}: cerca ${l.airline} sul suo sito`) : null));
   const dShort = x => x ? new Date(x + "T00:00:00Z").toLocaleDateString("it-IT", { day: "numeric", month: "short", timeZone: "UTC" }) : "";
-  const car = el("a", { class: "car", href: "https://www.hertz.com/rentacar/reservation/", target: "_blank", rel: "noopener noreferrer" },
-    "Noleggia un'auto a ", d.city, el("span", { class: "sr" }, " su Hertz (si apre in una nuova scheda)"));
-  const carDates = state.depart ? el("span", { class: "car-d" }, `${dShort(state.depart)}${state.roundTrip && state.ret ? ` – ${dShort(state.ret)}` : ""}`) : null;
-  links.push(el("span", { class: "carwrap" }, car, carDates));
+  const span = state.depart ? `${dShort(state.depart)}${state.roundTrip && state.ret ? ` – ${dShort(state.ret)}` : ""}` : "";
+  links.push(el("a", { class: "car", href: "https://www.hertz.com/rentacar/reservation/", target: "_blank", rel: "noopener noreferrer" },
+    `Noleggio auto: ${d.city}${span ? `, ${span}` : ""}`, el("span", { class: "sr" }, " su Hertz (si apre in una nuova scheda)")));
   const extras = el("details", { class: "extras" }, el("summary", {}, "Meteo e cose da fare"));
   const body = el("div", { class: "extras-body" });
   let loaded = false;
@@ -429,12 +432,12 @@ function fillPane(pane) {
     pane.append(el("p", { class: "hint-box" }, why));
     return;
   }
-  const labels = { a: state.nameA.trim() || "Tu", b: state.nameB.trim() || "Lei / Lui" };
+  const labels = { a: state.a && state.a.city || "Partenza 1", b: state.b && state.b.city || "Partenza 2" };
   pane.append(el("p", { class: "pane-h" },
     (state.data.searched && state.data.searched < state.data.considered
-      ? `Ho confrontato le ${state.data.searched} città più adatte (su ${state.data.considered}) con tariffe vere. Le ${res.length} più economiche:`
-      : `${state.data.count} città raggiungibili da entrambi. Ecco le ${res.length} più economiche.`),
-    el("small", {}, `Prezzi per persona, ${state.roundTrip ? "andata e ritorno" : "sola andata"}.`)));
+      ? `Ho confrontato ${state.data.searched} città con tariffe vere: ${res.length === 1 ? "questa è la più economica" : `ecco le ${res.length} più economiche`}.`
+      : `${state.data.count} ${state.data.count === 1 ? "città raggiungibile" : "città raggiungibili"} da entrambi${res.length === 1 ? "." : `: ecco le ${res.length} più economiche.`}`),
+    el("small", {}, `Prezzi a persona, ${state.roundTrip ? "andata e ritorno" : "sola andata"}.`)));
   const list = el("ol", { class: "list" });
   res.forEach((it, i) => list.append(row(it, i, labels)));
   pane.append(list);
@@ -456,7 +459,7 @@ function scanRow(x, i, labels) {
 }
 function fillScan(pane) {
   const sc = state.scan;
-  const labels = { a: state.nameA.trim() || "Tu", b: state.nameB.trim() || "Lei / Lui" };
+  const labels = { a: state.a && state.a.city || "Partenza 1", b: state.b && state.b.city || "Partenza 2" };
   const settled = sc.items.filter(x => x.state === "ok" || x.state === "none" || x.state === "err");
   pane.append(el("p", { class: "pane-h" },
     sc.running ? `Controllo le date: ${settled.length} su ${sc.items.length}…` : `Ho confrontato ${sc.items.length} date. Le più economiche per voi due:`,
