@@ -157,6 +157,8 @@ select.pill{padding-right:32px;font-weight:550;cursor:pointer;background-repeat:
 .book a{display:inline-flex;align-items:center;min-height:38px;padding:0 14px;border-radius:999px;background:var(--fill);color:var(--ink);font-size:.9rem;font-weight:600;text-decoration:none;transition:background .2s,color .2s,transform .2s var(--ease)}
 .book a:hover{background:var(--ink);color:#fff}
 .book a:active{transform:scale(.98)}
+.book .carwrap{display:inline-flex;align-items:center;gap:8px;padding:0}
+.book .car-d{padding:0;color:var(--ink-2);font-size:.85rem}
 .book span{padding:6px 0;color:var(--ink-2);font-size:.88rem}
 .dot{flex:none;width:8px;height:8px;margin-right:8px;border-radius:50%}
 .dot.a{background:var(--a)}
@@ -359,6 +361,11 @@ function row(it, i, labels) {
     ? el("a", { href: l.link, target: "_blank", rel: "noopener noreferrer" }, el("i", { class: `dot ${side}`, "aria-hidden": "true" }),
         `Prenota il volo di ${name}`, el("span", { class: "sr" }, `${l.airline ? ` su ${l.airline}` : ""} (si apre in una nuova scheda)`))
     : (l.airline ? el("span", {}, `${name}: link di prenotazione non disponibile, cerca ${l.airline}`) : null));
+  const dShort = x => x ? new Date(x + "T00:00:00Z").toLocaleDateString("it-IT", { day: "numeric", month: "short", timeZone: "UTC" }) : "";
+  const car = el("a", { class: "car", href: "https://www.hertz.com/rentacar/reservation/", target: "_blank", rel: "noopener noreferrer" },
+    "Noleggia un'auto a ", d.city, el("span", { class: "sr" }, " su Hertz (si apre in una nuova scheda)"));
+  const carDates = state.depart ? el("span", { class: "car-d" }, `${dShort(state.depart)}${state.roundTrip && state.ret ? ` – ${dShort(state.ret)}` : ""}`) : null;
+  links.push(el("span", { class: "carwrap" }, car, carDates));
   return el("li", {}, el("button", {
     type: "button", class: "row", "aria-pressed": String(i === state.sel), onclick: () => select(i)
   },
