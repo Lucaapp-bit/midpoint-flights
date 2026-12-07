@@ -1,13 +1,14 @@
 const { getAirport, distanceKm, primaryAirports, itCity, itCountry } = require("./_airports.js");
 const { priceLeg, providerName, isTestMode } = require("./_providers.js");
 const { farePerDestination, CITY_CODES } = require("./_travelpayouts.js");
-const { amadeusLeg, addAirlineNames, pickPair } = require("./_amadeus.js");
+const { amadeusLeg, addAirlineNames, pickPair, mergeLegs } = require("./_amadeus.js");
 
 const MAX_ORIGINS = 6;
 const REAL_CANDIDATES = 16;
+const { ignavLeg, addLinks, enabled: ignavOn } = require("./_ignav.js");
 const AMADEUS_POOL = 36; // ranked list for Amadeus: priced in order, stops once TARGET_RESULTS found
 const TARGET_RESULTS = 8; // cities priced with a live provider (each costs real API calls)
-const REAL_DEADLINE_MS = 24000; // stay under the function limit and return what we have
+const REAL_DEADLINE_MS = 50000; // stay under the function limit and return what we have
 
 // Rank every city as a meeting point by geography alone: close to both
 // travelers, balanced between them, and well connected. Used to decide which
@@ -178,7 +179,7 @@ module.exports = async (req, res) => {
   const stopEarly = amadeus && !Number(maxCandidates);
   const maxGap = Number(maxArrivalGapMinutes) > 0 ? Number(maxArrivalGapMinutes) : null;
   // Amadeus searches every airline per call and is rate limited: go gentler.
-  const CONCURRENCY = amadeus ? 5 : real ? 6 : 24;
+  const CONCURRENCY = amadeus ? 8 : real ? 6 : 24;
   const startedAt = Date.now();
   let timedOut = false;
   const legOpts = { departDate, returnDate, nonStop };
@@ -198,10 +199,13 @@ module.exports = async (req, res) => {
       if (amadeus) {
         const opts = { ...legOpts, destination: dest, deadline: startedAt + REAL_DEADLINE_MS };
         try {
-          const [ca, cb] = await Promise.all([
-            amadeusLeg({ ...opts, origins: codesA }),
-            amadeusLeg({ ...opts, origins: codesB })
-          ]);
+          // Amadeus (traditional airlines, live links) + Ignav (low cost, Turkish Airlines).
+          const both = (origins) => Promise.allSettled([amadeusLeg({ ...opts, origins }), ignavLeg({ ...opts, origins })])
+            .then(([am, ig]) => {
+              if (am.status === "rejected" && !(ig.value || []).length) throw am.reason;
+              return mergeLegs(am.value || [], ig.value || []);
+            });
+          const [ca, cb] = await Promise.all([both(codesA), both(codesB)]);
           const pair = ca.length && cb.length ? pickPair(ca, cb, maxGap) : null;
           if (!pair) { if (ca.length && cb.length) miss.noSync++; else miss.noFlights++; }
           if (pair) {
@@ -265,7 +269,8 @@ module.exports = async (req, res) => {
   );
   const top = results.slice(0, Number(limit));
   if (amadeus) {
-    await addAirlineNames(top.flatMap((r) => [r.travelerA, r.travelerB]), Date.now() + 3000);
+    const legs = top.flatMap((r) => [r.travelerA, r.travelerB]);
+    await Promise.all([addAirlineNames(legs, Date.now() + 3000), ignavOn() ? addLinks(legs, Date.now() + 6000) : null]);
   }
 
   res.status(200).json({

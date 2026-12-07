@@ -159,10 +159,13 @@ async function addAirlineNames(legs, deadline) {
     const names = new Map((json.data || [])
       .filter((a) => a.businessName && a.businessName !== "UNDEFINED")
       .map((a) => [a.iataCode, a.businessName]));
-    for (const l of legs) if (names.has(l.airlineCode)) l.airline = names.get(l.airlineCode);
+    for (const l of legs) if (!l.airline && names.has(l.airlineCode)) l.airline = names.get(l.airlineCode);
   } catch (e) {
     console.error("[amadeus airlines]", e.message);
   }
 }
 
-module.exports = { amadeusLeg, addAirlineNames, pickPair };
+// Offers from several sources, cheapest first, one per distinct itinerary.
+const mergeLegs = (...lists) => dedupe(lists.flat(), CANDIDATES);
+
+module.exports = { amadeusLeg, addAirlineNames, pickPair, mergeLegs };
