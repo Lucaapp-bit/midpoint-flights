@@ -251,6 +251,13 @@ select.pill{padding-right:32px;font-weight:550;cursor:pointer;background-repeat:
 @media(max-width:720px){.tag{display:none}}
 @media(max-width:480px){:root{--gut:18px}.row{padding-left:16px;padding-right:14px}.row-city{font-size:1.3rem}.opt{padding-left:16px;gap:12px}.opt+.opt::before{left:16px}}
 
+/* ---------- sort + share ---------- */
+.tools{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 14px;flex-wrap:wrap}
+.pills{display:inline-flex;gap:6px;flex-wrap:wrap}
+.pill{min-height:36px;padding:0 14px;border:0;border-radius:999px;background:var(--surface);color:var(--ink-2);font:550 .9rem var(--ui);cursor:pointer;box-shadow:0 1px 2px rgba(11,42,91,.08);transition:background .2s,color .2s}
+.pill[aria-pressed="true"]{background:var(--navy);color:#fff}
+.share{min-height:36px;padding:0 14px;border:0;border-radius:999px;background:transparent;color:var(--brand);font:600 .9rem var(--ui);cursor:pointer}
+.share:hover{background:var(--surface)}
 /* ---------- light pass ---------- */
 .top{position:static!important}
 body.scrolled .top{background:transparent!important;box-shadow:none!important}
@@ -357,7 +364,7 @@ const state = {
   a: null, b: null, textA: "", textB: "", nameA: "Tu", nameB: "Lei / Lui",
   depart: plusDays(todayISO(), 30), ret: plusDays(todayISO(), 33),
   roundTrip: true, nonStop: false, sync: false, syncHours: "2", flexOn: false, flexMonths: "2", flexDow: "5", flexNights: "3", scan: null, budget: "",
-  loading: false, error: "", data: null, sel: 0, provider: null, cities: [], mapMode: "fit"
+  loading: false, error: "", data: null, sel: 0, provider: null, cities: [], mapMode: "fit", sortBy: "price"
 };
 const cityByCode = new Map();
 const isLive = () => !!state.provider && !state.provider.startsWith("mock") && !state.testMode;
@@ -525,14 +532,14 @@ function row(it, i, labels) {
     } catch { body.textContent = "Nessuna attività disponibile per questa città."; loaded = false; }
   });
   extras.append(body);
-  const chips = it.arrivalGapMinutes != null ? [it.arrivalGapMinutes <= 10 ? "Arrivi insieme" : `Arrivi a ${it.arrivalGapMinutes} min`] : [];
+  const chips = state.sync && it.arrivalGapMinutes != null ? [it.arrivalGapMinutes <= 10 ? "Arrivi insieme" : `Arrivi a ${it.arrivalGapMinutes} min`] : [];
   return el("li", { class: "card" }, el("button", {
     type: "button", class: "row rowx", "aria-pressed": String(i === state.sel), onclick: () => select(i)
   },
     tile,
     el("span", { class: "rmain" },
       el("span", { class: "row-place" },
-        el("span", { class: "row-city" }, d.city), i === 0 ? el("span", { class: "best" }, "la più economica") : null,
+        el("span", { class: "row-city" }, d.city), i === 0 ? el("span", { class: "best" }, { price: "la più economica", fair: "la più equa", fast: "la più veloce" }[state.sortBy]) : null,
         el("span", { class: "row-country" }, d.country)),
       el("span", { class: "chips" }, chips.map(c => el("span", { class: "chip" }, c))),
       legLine("a", labels.a, A, currency),
@@ -563,6 +570,18 @@ function fillPane(pane) {
     return;
   }
   const labels = { a: state.a && state.a.city || "Partenza 1", b: state.b && state.b.city || "Partenza 2" };
+  const SORTS = [["price", "Più economiche"], ["fair", "Più eque"], ["fast", "Più veloci"]];
+  const key = { price: r => r.total, fair: r => r.priceDiff * 1000 + r.total, fast: r => (r.travelerA.durationMinutes || 0) + (r.travelerB.durationMinutes || 0) };
+  const sortBar = el("div", { class: "tools" },
+    el("div", { class: "pills", role: "group", "aria-label": "Ordina" }, SORTS.map(([k, label]) => el("button", {
+      type: "button", class: "pill", "aria-pressed": String(state.sortBy === k),
+      onclick: () => { state.sortBy = k; state.data.results.sort((x, y) => key[k](x) - key[k](y)); state.sel = 0; repaintPane(); paintMap({ anim: true }); }
+    }, label))),
+    el("button", { type: "button", class: "share", onclick: async e => {
+      const b = e.currentTarget, url = shareUrl();
+      try { if (navigator.share) await navigator.share({ title: "MidPoint", url }); else { await navigator.clipboard.writeText(url); b.textContent = "Link copiato"; setTimeout(() => { b.textContent = "Condividi"; }, 2000); } } catch {}
+    } }, "Condividi"));
+  pane.append(sortBar);
   const list = el("ol", { class: "list cards" });
   res.forEach((it, i) => list.append(row(it, i, labels)));
   pane.append(list);
@@ -574,7 +593,7 @@ function scanRow(x, i, labels) {
   return el("li", {}, el("button", { type: "button", class: "row", "aria-pressed": "false", onclick: () => openScan(x) },
     el("span", { class: "row-head" },
       el("span", { class: "row-place" },
-        el("span", { class: "row-city" }, `${fmtDay(x.depart)} → ${fmtDay(x.ret)}`), i === 0 ? el("span", { class: "best" }, "la più economica") : null,
+        el("span", { class: "row-city" }, `${fmtDay(x.depart)} → ${fmtDay(x.ret)}`), i === 0 ? el("span", { class: "best" }, { price: "la più economica", fair: "la più equa", fast: "la più veloce" }[state.sortBy]) : null,
         el("span", { class: "row-country" }, `${d.city}, ${d.country}`)),
       el("span", { class: "row-price" }, el("span", { class: "row-total" }, fmt(b.total, b.currency)), el("span", { class: "row-sub" }, "in due"))),
     legLine("a", labels.a, b.travelerA, b.currency),
@@ -990,9 +1009,25 @@ async function runFlex() {
   repaintPane();
 }
 
+function shareUrl() {
+  const q = new URLSearchParams({ a: state.a.text, b: state.b.text, d: state.depart });
+  if (state.roundTrip && state.ret) q.set("r", state.ret);
+  if (state.nonStop) q.set("n", "1");
+  return `${location.origin}${location.pathname}?${q}`;
+}
+async function fromUrl() {
+  const q = new URLSearchParams(location.search);
+  if (!q.get("a") || !q.get("b") || !/^\d{4}-\d{2}-\d{2}$/.test(q.get("d") || "")) return;
+  const [ra, rb] = await Promise.all([API.search(q.get("a")), API.search(q.get("b"))]);
+  if (!ra[0] || !rb[0]) return;
+  state.a = ra[0]; state.textA = ra[0].text; state.b = rb[0]; state.textB = rb[0].text;
+  state.depart = q.get("d"); state.roundTrip = !!q.get("r"); if (q.get("r")) state.ret = q.get("r");
+  state.nonStop = q.get("n") === "1";
+  run();
+}
 async function run() {
   if (!(state.a && state.b && !sameCity() && state.depart)) return;
-  scanSeq++; state.scan = null;
+  scanSeq++; state.scan = null; state.sortBy = "price";
   state.loading = true; state.error = ""; state.data = null; state.sel = 0; state.mapMode = "fit";
   App(); scrollToBoard();
   try {
@@ -1016,6 +1051,7 @@ API.cities().then(list => {
   list.forEach(c => c.codes.forEach(code => cityByCode.set(code, c)));
   paintMap({});
 });
+fromUrl();
 API.provider().then(p => { if (p) { state.provider = p; paintProvider(); } });
 </script>
 </body>
