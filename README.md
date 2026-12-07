@@ -30,3 +30,10 @@ npx vercel dev
 (giovedì, venerdì o sabato) e la durata (2, 3, 4 o 7 notti). Il sito lancia una ricerca per ogni data (massimo 10, due alla volta)
 con `maxCandidates=4` città ciascuna, mostra i risultati man mano e, toccando una data, apre la ricerca completa.
 Con Amadeus servono circa 8 chiamate per data, quindi fino a ~80 per una ricerca: tienilo presente per i limiti della chiave.
+
+## Low cost e Turkish Airlines (Ignav)
+
+Con `IGNAV_API_KEY` impostata (solo lato server, mai nel codice) la ricerca affianca ad Amadeus i prezzi di Ignav:
+Ryanair, easyJet, Wizz Air, Pegasus, AJet, Turkish Airlines. Per ogni città si tiene l'offerta più economica tra le due fonti.
+Ignav conta le richieste (1.000 gratis, poi a pagamento): una ricerca ne usa alcune decine. Il link di prenotazione
+si chiede solo per le città mostrate.

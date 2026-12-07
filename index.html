@@ -1047,21 +1047,36 @@ async function fromUrl() {
   state.nonStop = q.get("n") === "1";
   run();
 }
+let runSeq = 0;
 async function run() {
   if (!(state.a && state.b && !sameCity() && state.depart)) return;
   scanSeq++; state.scan = null; state.sortBy = "price";
+  const my = ++runSeq;
   state.loading = true; state.error = ""; state.data = null; state.sel = 0; state.mapMode = "fit";
   App(); scrollToBoard();
+  const q = () => ({
+    originA: state.a.codes, originB: state.b.codes, departDate: state.depart,
+    returnDate: state.roundTrip ? state.ret : null, nonStop: state.nonStop,
+    maxTotalBudget: state.budget ? Number(state.budget) : null,
+    maxArrivalGapMinutes: state.sync ? syncMinutes() : null, limit: 12
+  });
   try {
-    const res = await API.meeting({
-      originA: state.a.codes, originB: state.b.codes, departDate: state.depart,
-      returnDate: state.roundTrip ? state.ret : null, nonStop: state.nonStop,
-      maxTotalBudget: state.budget ? Number(state.budget) : null,
-      maxArrivalGapMinutes: state.sync ? syncMinutes() : null, limit: 12
-    });
-    state.data = res; if (res.provider) state.provider = res.provider;
-  } catch (e) { state.error = e.message; }
-  finally { state.loading = false; App(true); }
+    // First a quick pass on the best-placed cities, then the wide search in the background.
+    const quick = await API.meeting({ ...q(), maxCandidates: 8 });
+    if (my !== runSeq) return;
+    state.data = quick; if (quick.provider) state.provider = quick.provider;
+    const wide = state.provider === "amadeus" && quick.results.length;
+    state.loading = false; App(true);
+    if (!wide) return;
+    const full = await API.meeting(q());
+    if (my !== runSeq || !full.results.length) return;
+    const bySort = { price: r => r.total, fair: r => r.priceDiff * 1000 + r.total, fast: r => (r.travelerA.durationMinutes || 0) + (r.travelerB.durationMinutes || 0) }[state.sortBy];
+    full.results.sort((x, y) => bySort(x) - bySort(y));
+    if (full.results[0].total < state.data.results[0].total || full.results.length > state.data.results.length) {
+      state.data = full; state.sel = 0; repaintPane(); paintMap({ anim: true });
+    }
+  } catch (e) { if (my === runSeq && !state.data) state.error = e.message; }
+  finally { if (my === runSeq && state.loading) { state.loading = false; App(true); } }
 }
 
 let rt;
