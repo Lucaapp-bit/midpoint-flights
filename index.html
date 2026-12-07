@@ -258,6 +258,18 @@ select.pill{padding-right:32px;font-weight:550;cursor:pointer;background-repeat:
 .pill[aria-pressed="true"]{background:var(--navy);color:#fff}
 .share{min-height:36px;padding:0 14px;border:0;border-radius:999px;background:transparent;color:var(--brand);font:600 .9rem var(--ui);cursor:pointer}
 .share:hover{background:var(--surface)}
+/* ---------- uniform action buttons ---------- */
+.cards .book{display:flex;flex-wrap:wrap;gap:8px;padding:12px 20px 18px 16px;align-items:flex-start}
+.cards .book a.cta,.cards .book .extras summary.cta{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 18px;border-radius:999px;background:var(--brand);color:#fff;font:600 .95rem var(--ui);box-shadow:0 6px 16px -8px rgba(10,108,255,.8);cursor:pointer;list-style:none;white-space:nowrap}
+.cards .book a.cta:hover,.cards .book .extras summary.cta:hover{background:var(--brand-d);color:#fff}
+.cards .book span.ico{display:inline-flex;padding:0;color:#fff;opacity:1;background:none;border:0}
+.cards .book span.ico svg{display:block;stroke:#fff}
+.cards .book .extras{padding:0;margin:0}
+.cards .book .extras summary.cta::after{width:6px;height:6px;margin-left:2px}
+.cards .book .extras[open]{flex-basis:100%}
+.cards .book .extras[open] summary.cta{margin-bottom:6px}
+.cards .book .extras-body{padding:4px 2px 0}
+@media(max-width:640px){.cards .book a.cta{flex:1 1 calc(50% - 8px);justify-content:center;padding:0 12px}.cards .book .extras{flex:1 1 100%}.cards .book .extras summary.cta{justify-content:center;width:100%;box-sizing:border-box}}
 /* ---------- light pass ---------- */
 .top{position:static!important}
 body.scrolled .top{background:transparent!important;box-shadow:none!important}
@@ -504,16 +516,16 @@ function row(it, i, labels) {
   if (state.depart) wxFetch(d.code, state.depart, (state.roundTrip && state.ret) || state.depart).then(w => paintTile(tile, w));
   // Booking links sit outside the row button (links can't nest in buttons).
   const links = [[labels.a, A, "a"], [labels.b, B, "b"]].map(([name, l, side]) => l.link
-    ? el("a", { class: "cta", href: l.link, target: "_blank", rel: "noopener noreferrer" }, el("i", { class: `dot ${side}`, "aria-hidden": "true" }),
+    ? el("a", { class: "cta", href: l.link, target: "_blank", rel: "noopener noreferrer" }, icon("plane"),
         `Volo da ${name}`, el("span", { class: "sr" }, `${l.airline ? ` con ${l.airline}` : ""}, prenota (si apre in una nuova scheda)`))
     : (l.airline ? el("span", {}, `Volo da ${name}: cerca ${l.airline} sul suo sito`) : null));
   const bk = new URLSearchParams({ ss: `${d.city}, ${d.country}`, group_adults: "2", no_rooms: "1", lang: "it" });
   if (state.depart) { bk.set("checkin", state.depart); bk.set("checkout", (state.roundTrip && state.ret) || addDays(state.depart, 2)); }
-  links.push(el("a", { class: "alt", href: `https://www.booking.com/searchresults.html?${bk}`, target: "_blank", rel: "noopener noreferrer" },
-    "Hotel", el("span", { class: "sr" }, " su Booking.com (si apre in una nuova scheda)")));
-  links.push(el("a", { class: "alt", href: "https://www.hertz.com/rentacar/reservation/", target: "_blank", rel: "noopener noreferrer" },
-    "Auto", el("span", { class: "sr" }, " su Hertz (si apre in una nuova scheda)")));
-  const extras = el("details", { class: "extras" }, el("summary", {}, "Esperienze"));
+  links.push(el("a", { class: "cta", href: `https://www.booking.com/searchresults.html?${bk}`, target: "_blank", rel: "noopener noreferrer" },
+    icon("bed"), "Hotel", el("span", { class: "sr" }, " su Booking.com (si apre in una nuova scheda)")));
+  links.push(el("a", { class: "cta", href: "https://www.hertz.com/rentacar/reservation/", target: "_blank", rel: "noopener noreferrer" },
+    icon("car"), "Auto", el("span", { class: "sr" }, " su Hertz (si apre in una nuova scheda)")));
+  const extras = el("details", { class: "extras" }, el("summary", { class: "cta" }, icon("compass"), "Esperienze"));
   const body = el("div", { class: "extras-body" });
   let loaded = false;
   extras.addEventListener("toggle", async () => {
@@ -549,8 +561,7 @@ function row(it, i, labels) {
       el("span", { class: "row-sub" }, "in due"),
       el("span", { class: "split" }, sa, sb),
       null)),
-    el("p", { class: "book" }, links),
-    extras);
+    el("div", { class: "book" }, links, extras));
 }
 function fillPane(pane) {
   listEl = null;
@@ -851,6 +862,17 @@ function paintProvider() {
 // ---------- page ----------
 const root = document.getElementById("root");
 
+const ICONS = {
+  plane: '<path d="M17.8 19.2 16 11l3.5-3.5a2.1 2.1 0 0 0-3-3L13 8 4.8 6.2 3.4 7.6l6.4 3.4-3.1 3.1-3-.5L3 15l3.5 1.5L8 20l1.4-.7-.5-3 3.1-3.1 3.4 6.4z"/>',
+  bed: '<path d="M2 20v-8a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v8M4 10V6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v4M12 4v6M2 18h20"/>',
+  car: '<path d="M19 17h2c.6 0 1-.4 1-1v-3c0-.9-.7-1.7-1.5-1.9C18.7 10.6 16 10 16 10s-1.3-1.4-2.2-2.3c-.5-.4-1.1-.7-1.8-.7H5c-.6 0-1.1.4-1.4.9l-1.4 2.9A3.7 3.7 0 0 0 2 12v4c0 .6.4 1 1 1h2M9 17h6"/><circle cx="7" cy="17" r="2"/><circle cx="17" cy="17" r="2"/>',
+  compass: '<circle cx="12" cy="12" r="10"/><path d="m16.2 7.8-2.1 6.3-6.3 2.1 2.1-6.3z"/>'
+};
+function icon(name) {
+  const i = el("span", { class: "ico", "aria-hidden": "true" });
+  i.innerHTML = `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICONS[name]}</svg>`;
+  return i;
+}
 function logoMark() {
   const m = el("span", { class: "mark", "aria-hidden": "true" });
   m.innerHTML = '<svg viewBox="0 0 36 36" width="40" height="40"><defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FF9A4D"/><stop offset="1" stop-color="#FF5E7A"/></linearGradient><linearGradient id="lg2" x1="1" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2DE0C4"/><stop offset="1" stop-color="#2D8BFF"/></linearGradient></defs><circle cx="12.5" cy="18" r="9" fill="url(#lg)"/><circle cx="23.5" cy="18" r="9" fill="url(#lg2)" style="mix-blend-mode:screen"/><path d="M18 10.3a9 9 0 0 1 0 15.4 9 9 0 0 1 0-15.4z" fill="#fff"/></svg>';
