@@ -15,6 +15,7 @@ module.exports = async (req, res) => {
     const its = j.itineraries || [];
     const carriers = {};
     its.forEach(i => { const c = i.outbound && i.outbound.carrier; carriers[c] = (carriers[c] || 0) + 1; });
+    if (req.query.raw) return res.json({ first: its[0], ms: Date.now() - t });
     res.json({ status: x.status, ms: Date.now() - t, count: its.length, carriers, keys: Object.keys(j),
       cheapest: its.slice(0, 3).map(i => ({ p: i.price, c: i.outbound && i.outbound.carrier, seg: (i.outbound.segments || []).map(s => s.marketing_carrier_code + s.flight_number) })),
       err: j.error || j.message || undefined });
