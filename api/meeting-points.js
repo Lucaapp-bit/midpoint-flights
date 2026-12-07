@@ -179,7 +179,7 @@ module.exports = async (req, res) => {
   const stopEarly = amadeus && !Number(maxCandidates);
   const maxGap = Number(maxArrivalGapMinutes) > 0 ? Number(maxArrivalGapMinutes) : null;
   // Amadeus searches every airline per call and is rate limited: go gentler.
-  const CONCURRENCY = amadeus ? 8 : real ? 6 : 24;
+  const CONCURRENCY = amadeus ? 15 : real ? 6 : 24;
   const startedAt = Date.now();
   let timedOut = false;
   const legOpts = { departDate, returnDate, nonStop };
