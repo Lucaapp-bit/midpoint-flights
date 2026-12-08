@@ -149,6 +149,31 @@ function pickPair(candsA, candsB, maxGap) {
   return best;
 }
 
+// Cheapest combination with one offer per traveler (any number of travelers);
+// with maxGap, all arrivals at the destination must fall within maxGap minutes.
+function pickCombo(lists, maxGap) {
+  if (lists.some((l) => !l.length)) return null;
+  let best = null;
+  const walk = (i, chosen) => {
+    if (i === lists.length) {
+      const times = chosen.map((l) => Date.parse(l.arrivesAt));
+      const spread = times.every(Number.isFinite) ? Math.round((Math.max(...times) - Math.min(...times)) / 60000) : null;
+      if (maxGap != null && (spread == null || spread > maxGap)) return;
+      const rets = chosen.map((l) => Date.parse(l.returnDepartsAt));
+      const retGap = rets.every(Number.isFinite) ? Math.round((Math.max(...rets) - Math.min(...rets)) / 60000) : null;
+      const total = chosen.reduce((s, l) => s + l.price, 0);
+      const rank = spread == null ? Infinity : spread;
+      if (!best || total < best.total || (total === best.total && rank < best.rank)) {
+        best = { legs: chosen.slice(), total, rank, arrivalGapMinutes: spread, returnGapMinutes: retGap };
+      }
+      return;
+    }
+    for (const l of lists[i]) { chosen.push(l); walk(i + 1, chosen); chosen.pop(); }
+  };
+  walk(0, []);
+  return best;
+}
+
 // Adds airline names to legs, in one batched lookup. Names are optional:
 // on failure the legs keep only the code.
 async function addAirlineNames(legs, deadline) {
@@ -168,4 +193,4 @@ async function addAirlineNames(legs, deadline) {
 // Offers from several sources, cheapest first, one per distinct itinerary.
 const mergeLegs = (...lists) => dedupe(lists.flat(), CANDIDATES);
 
-module.exports = { amadeusLeg, addAirlineNames, pickPair, mergeLegs };
+module.exports = { amadeusLeg, addAirlineNames, pickPair, pickCombo, mergeLegs };

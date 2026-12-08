@@ -1,9 +1,10 @@
 const { getAirport, distanceKm, primaryAirports, itCity, itCountry } = require("./_airports.js");
 const { priceLeg, providerName, isTestMode } = require("./_providers.js");
 const { farePerDestination, CITY_CODES } = require("./_travelpayouts.js");
-const { amadeusLeg, addAirlineNames, pickPair, mergeLegs } = require("./_amadeus.js");
+const { amadeusLeg, addAirlineNames, pickCombo, mergeLegs } = require("./_amadeus.js");
 
 const MAX_ORIGINS = 6;
+const MAX_TRAVELERS = 4;
 const REAL_CANDIDATES = 16;
 const { ignavLeg, addLinks, enabled: ignavOn } = require("./_ignav.js");
 const AMADEUS_POOL = 36; // ranked list for Amadeus: priced in order, stops once TARGET_RESULTS found
@@ -13,20 +14,19 @@ const REAL_DEADLINE_MS = 50000; // stay under the function limit and return what
 // Rank every city as a meeting point by geography alone: close to both
 // travelers, balanced between them, and well connected. Used to decide which
 // few cities are worth a (slow, metered) real fare lookup.
-function pickCandidates(destinations, codesA, codesB, n, hubBonus = 400) {
-  const A = codesA.map(getAirport);
-  const B = codesB.map(getAirport);
+function pickCandidates(destinations, groups, n, hubBonus = 400) {
+  const aps = groups.map((codes) => codes.map(getAirport));
   const near = (d, list) => Math.min(...list.map((o) => distanceKm(o, d)));
   const scored = destinations.map((d) => {
-    const da = near(getAirport(d), A);
-    const db = near(getAirport(d), B);
     const ap = getAirport(d);
+    const dist = aps.map((list) => near(ap, list));
+    const avg = dist.reduce((x, y) => x + y, 0) / dist.length;
     // average trip length, plus a penalty for lopsided trips, hub bonus
-    const score = (da + db) / 2 + Math.abs(da - db) * 0.6 - (ap.hub ? hubBonus : 0);
-    return { d, da, db, score };
+    const score = avg + (Math.max(...dist) - Math.min(...dist)) * 0.6 - (ap.hub ? hubBonus : 0);
+    return { d, dist, score };
   });
   return scored
-    .filter((x) => x.da > 250 && x.db > 250)
+    .filter((x) => x.dist.every((v) => v > 250))
     .sort((x, y) => x.score - y.score)
     .slice(0, n)
     .map((x) => x.d);
@@ -109,6 +109,7 @@ module.exports = async (req, res) => {
   const {
     originA,
     originB,
+    origins = null,
     departDate,
     returnDate,
     nonStop = false,
@@ -118,31 +119,35 @@ module.exports = async (req, res) => {
     limit = 12
   } = body;
 
-  const codesA = toCodes(originA);
-  const codesB = toCodes(originB);
+  // Travelers: `origins` (a list of airport lists, 2 to 4) or the older originA/originB.
+  const groups = (Array.isArray(origins) && origins.length ? origins : [originA, originB]).map(toCodes);
+  const codesA = groups[0] || [], codesB = groups[1] || [];
 
-  if (!codesA.length || !codesB.length || !departDate) {
-    return res.status(400).json({ error: "Servono originA, originB e departDate." });
+  if (groups.length < 2 || groups.some((g) => !g.length) || !departDate) {
+    return res.status(400).json({ error: "Servono almeno due partenze e la data." });
   }
-  if (codesA.length > MAX_ORIGINS || codesB.length > MAX_ORIGINS) {
+  if (groups.length > MAX_TRAVELERS) {
+    return res.status(400).json({ error: "Al massimo quattro viaggiatori." });
+  }
+  if (groups.some((g) => g.length > MAX_ORIGINS)) {
     return res.status(400).json({ error: "Troppi aeroporti di partenza." });
   }
-  if (![...codesA, ...codesB].every((c) => getAirport(c))) {
+  if (!groups.flat().every((c) => getAirport(c))) {
     return res.status(400).json({ error: "Aeroporto di partenza non valido." });
   }
 
   const cityOf = (c) => getAirport(c).city;
-  const citiesA = new Set(codesA.map(cityOf));
-  const citiesB = new Set(codesB.map(cityOf));
-  if ([...citiesA].some((c) => citiesB.has(c))) {
-    return res.status(400).json({ error: "Le due città devono essere diverse." });
+  const cityGroups = groups.map((g) => new Set(g.map(cityOf)));
+  const allCities = cityGroups.flatMap((c) => [...c]);
+  if (new Set(allCities).size !== allCities.length) {
+    return res.status(400).json({ error: "Le città di partenza devono essere diverse." });
   }
 
   // One candidate destination per city (its primary airport), excluding the origin cities.
-  const originCities = new Set([...citiesA, ...citiesB]);
+  const originCities = new Set(allCities);
   const provider = providerName();
 
-  if (provider === "travelpayouts") {
+  if (provider === "travelpayouts" && groups.length === 2) {
     try {
       const { out, widened } = await bulkSearch(codesA, codesB, originCities, { departDate, returnDate, nonStop });
       const results = [];
@@ -175,7 +180,7 @@ module.exports = async (req, res) => {
   const cap = amadeus ? AMADEUS_POOL : REAL_CANDIDATES;
   const nCand = Math.min(cap, Math.floor(Number(maxCandidates)) || cap);
   // Amadeus only answers for big carriers (AZ, BA, TU, UA): their hubs come first.
-  if (real) destinations = pickCandidates(destinations, codesA, codesB, nCand, amadeus ? 1500 : 400);
+  if (real) destinations = pickCandidates(destinations, groups, nCand, amadeus ? 1500 : 400);
   const stopEarly = amadeus && !Number(maxCandidates);
   const maxGap = Number(maxArrivalGapMinutes) > 0 ? Number(maxArrivalGapMinutes) : null;
   // Amadeus searches every airline per call and is rate limited: go gentler.
@@ -195,7 +200,7 @@ module.exports = async (req, res) => {
       if (real && Date.now() - startedAt > REAL_DEADLINE_MS) { timedOut = true; return; }
       if (stopEarly && results.length >= TARGET_RESULTS) return;
       const dest = destinations[cursor++];
-      let fa, fb, gaps = {};
+      let legs = null, gaps = {};
       if (amadeus) {
         const opts = { ...legOpts, destination: dest, deadline: startedAt + REAL_DEADLINE_MS };
         try {
@@ -205,12 +210,12 @@ module.exports = async (req, res) => {
               if (am.status === "rejected" && !(ig.value || []).length) throw am.reason;
               return mergeLegs(am.value || [], ig.value || []);
             });
-          const [ca, cb] = await Promise.all([both(codesA), both(codesB)]);
-          const pair = ca.length && cb.length ? pickPair(ca, cb, maxGap) : null;
-          if (!pair) { if (ca.length && cb.length) miss.noSync++; else miss.noFlights++; }
-          if (pair) {
-            fa = pair.fa; fb = pair.fb;
-            gaps = { arrivalGapMinutes: pair.arrivalGapMinutes, returnGapMinutes: pair.returnGapMinutes };
+          const lists = await Promise.all(groups.map(both));
+          const combo = lists.every((l) => l.length) ? pickCombo(lists, maxGap) : null;
+          if (!combo) { if (lists.every((l) => l.length)) miss.noSync++; else miss.noFlights++; }
+          if (combo) {
+            legs = combo.legs;
+            gaps = { arrivalGapMinutes: combo.arrivalGapMinutes, returnGapMinutes: combo.returnGapMinutes };
           }
         } catch (e) {
           console.error("[amadeus]", dest, e.message);
@@ -221,31 +226,31 @@ module.exports = async (req, res) => {
           continue;
         }
       } else {
-        [fa, fb] = await Promise.all([
-          cheapestLeg(codesA, dest, legOpts),
-          cheapestLeg(codesB, dest, legOpts)
-        ]);
+        const found = await Promise.all(groups.map((g) => cheapestLeg(g, dest, legOpts)));
+        legs = found.every(Boolean) ? found : null;
       }
       priced++;
-      if (!fa || !fb) continue;
+      if (!legs) continue;
 
-      const total = fa.price + fb.price;
+      const prices = legs.map((l) => l.price);
+      const total = prices.reduce((x, y) => x + y, 0);
       if (maxTotalBudget && total > Number(maxTotalBudget)) { miss.overBudget++; continue; }
 
       const airport = getAirport(dest);
-      const diff = Math.abs(fa.price - fb.price);
+      const diff = Math.max(...prices) - Math.min(...prices);
       const fairness = total === 0 ? 1 : 1 - diff / total;
 
       results.push({
         destination: { code: dest, city: itCity(airport.city), country: itCountry(airport.country) },
-        travelerA: fa,
-        travelerB: fb,
+        travelers: legs,
+        travelerA: legs[0],
+        travelerB: legs[1],
         total,
-        currency: fa.currency,
+        currency: legs[0].currency,
         priceDiff: diff,
         fairness: Number(fairness.toFixed(2)),
-        combinedDurationMinutes: (fa.durationMinutes || 0) + (fb.durationMinutes || 0),
-        bothNonStop: fa.nonStop && fb.nonStop,
+        combinedDurationMinutes: legs.reduce((x, l) => x + (l.durationMinutes || 0), 0),
+        bothNonStop: legs.every((l) => l.nonStop),
         ...gaps
       });
     }
@@ -269,7 +274,7 @@ module.exports = async (req, res) => {
   );
   const top = results.slice(0, Number(limit));
   if (amadeus) {
-    const legs = top.flatMap((r) => [r.travelerA, r.travelerB]);
+    const legs = top.flatMap((r) => r.travelers);
     await Promise.all([addAirlineNames(legs, Date.now() + 3000), ignavOn() ? addLinks(legs, Date.now() + 6000) : null]);
   }
 

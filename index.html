@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <meta name="theme-color" content="#F2F4F6" />
 <title>MidPoint, dove ci vediamo?</title>
-<meta name="description" content="Siete in due città diverse? MidPoint trova la terza città dove incontrarvi spendendo meno in totale." />
+<meta name="description" content="Partite da città diverse? MidPoint trova la città dove incontrarvi spendendo meno in totale." />
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='11' cy='16' r='9' fill='%23D9650A'/%3E%3Ccircle cx='21' cy='16' r='9' fill='%230B8A80' fill-opacity='.85'/%3E%3C/svg%3E" />
 <link rel="preload" href="/fonts/bricolage-latin.woff2" as="font" type="font/woff2" crossorigin />
 <style>
@@ -16,7 +16,7 @@
   --paper:#EAF0F7; --brand:#0A6CFF; --brand-d:#0553CC; --navy:#0B2A5B; --good:#0E7C57; --good-bg:#DDF3EA; --surface:#FFFFFF; --sea:#DDE7EB; --land:#FAFBFB;
   --ink:#0F2236; --ink-2:#566778; --fill:rgba(15,34,54,.06); --fill-2:rgba(15,34,54,.12);
   --line:rgba(15,34,54,.12); --line-2:rgba(15,34,54,.4);
-  --a:#D9650A; --b:#0B8A80; --err:#A3301F;
+  --a:#D9650A; --b:#0B8A80; --c:#6B4FD3; --d:#C2306B; --err:#A3301F;
   --ui:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",system-ui,sans-serif;
   --display:"Bricolage Grotesque",var(--ui);
   --shadow:0 1px 2px rgba(15,34,54,.05),0 16px 40px -18px rgba(15,34,54,.24);
@@ -156,6 +156,8 @@ select.pill{padding-right:32px;font-weight:550;cursor:pointer;background-repeat:
 .leg-line{width:10px;height:10px;border-radius:50%;align-self:center}
 .leg.a .leg-line{background:var(--a)}
 .leg.b .leg-line{background:var(--b)}
+.leg.c .leg-line{background:var(--c)}
+.leg.d .leg-line{background:var(--d)}
 .leg-name{font-weight:550}
 .leg-price{font-variant-numeric:tabular-nums;font-weight:600}
 .leg-info{grid-column:2/-1;color:var(--ink-2);font-size:.85rem}
@@ -163,6 +165,8 @@ select.pill{padding-right:32px;font-weight:550;cursor:pointer;background-repeat:
 .split i{display:block;height:100%}
 .split .sa{background:var(--a)}
 .split .sb{background:var(--b)}
+.split .sc{background:var(--c)}
+.split .sd{background:var(--d)}
 .gap{display:block;font-size:.82rem;color:var(--ink-2)}
 .gap.sync{margin-top:2px;color:var(--ink);font-weight:500}
 .book{display:flex;flex-wrap:wrap;gap:8px;margin:0;padding:0 18px 16px}
@@ -186,6 +190,14 @@ select.pill{padding-right:32px;font-weight:550;cursor:pointer;background-repeat:
 .dot{flex:none;width:8px;height:8px;margin-right:8px;border-radius:50%}
 .dot.a{background:var(--a)}
 .dot.b{background:var(--b)}
+.dot.c{background:var(--c)}
+.dot.d{background:var(--d)}
+.cty .rm{flex:none;width:32px;height:32px;margin-right:4px;border:0;border-radius:50%;background:transparent;color:var(--ink-2);font:500 1.3rem/1 var(--display);cursor:pointer}
+.cty .rm:hover{background:var(--fill);color:var(--ink)}
+.cty .rm:focus-visible{outline:2px solid var(--ink)}
+.addtrav{display:flex;align-items:center;gap:8px;width:100%;min-height:44px;padding:0 14px;border:0;background:transparent;color:var(--ink-2);font:600 .95rem var(--body,inherit);cursor:pointer;text-align:left}
+.addtrav:hover{color:var(--ink)}
+.addtrav:focus-visible{outline:2px solid var(--ink);outline-offset:-2px}
 .pane:empty{margin:0}
 .hint-box{max-width:30rem;margin:0 4px;color:var(--ink-2);font-size:.95rem}
 .hint-box p{margin:0 0 .8em}
@@ -373,14 +385,23 @@ const reduceMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matche
 // ---------- state ----------
 // state.a / state.b hold the chosen option ({city, codes, ...}); textA/textB hold what is typed.
 const state = {
-  a: null, b: null, textA: "", textB: "", nameA: "Tu", nameB: "Lei / Lui",
+  a: null, b: null, c: null, d: null, textA: "", textB: "", textC: "", textD: "", n: 2,
   depart: plusDays(todayISO(), 30), ret: plusDays(todayISO(), 33),
   roundTrip: true, nonStop: false, sync: false, syncHours: "2", flexOn: false, flexMonths: "2", flexDow: "5", flexNights: "3", scan: null, budget: "",
   loading: false, error: "", data: null, sel: 0, provider: null, cities: [], mapMode: "fit", sortBy: "price"
 };
 const cityByCode = new Map();
 const isLive = () => !!state.provider && !state.provider.startsWith("mock") && !state.testMode;
-const sameCity = () => state.a && state.b && state.a.city === state.b.city;
+const SLOTS = ["a", "b", "c", "d"];
+const slots = () => SLOTS.slice(0, state.n);
+const chosen = () => slots().map(s => state[s]);
+const sameCity = () => { const c = chosen().filter(Boolean).map(o => o.city); return new Set(c).size < c.length; };
+const ready = () => chosen().every(Boolean) && !sameCity();
+const GROUP = ["", "", "due", "tre", "quattro"];
+const travs = it => it.travelers || [it.travelerA, it.travelerB];
+const cityNames = () => slots().map((s, i) => state[s] && state[s].city || `Partenza ${i + 1}`);
+const sumMin = r => travs(r).reduce((t, l) => t + (l.durationMinutes || 0), 0);
+const originCodes = () => chosen().map(o => o.codes);
 
 let mapSvg = null, capEl = null, listEl = null;
 const closers = new Set();
@@ -390,7 +411,7 @@ document.addEventListener("mousedown", e => closers.forEach(fn => fn(e)));
 
 // ---------- city field with autocomplete ----------
 function cityInput(side, placeholder, label, onChange) {
-  const textKey = side === "a" ? "textA" : "textB";
+  const textKey = "text" + side.toUpperCase();
   const wrap = el("span", { class: `fld ${side}` });
   const input = el("input", {
     type: "text", placeholder, autocomplete: "off", autocapitalize: "words", spellcheck: "false",
@@ -506,20 +527,19 @@ function paintTile(tile, w) {
   tile.title = `${w.typical ? "Clima tipico di quei giorni" : "Previsioni"}: ${w.min}°–${w.max}°C, pioggia ${w.rainyDays} giorni su ${w.days}`;
 }
 function row(it, i, labels) {
-  const { destination: d, travelerA: A, travelerB: B, total, currency } = it;
-  const share = (A.price / total) * 100;
-  const sa = el("i", { class: "sa" }), sb = el("i", { class: "sb" });
-  sa.style.width = share + "%"; sb.style.width = (100 - share) + "%";
+  const { destination: d, total, currency } = it;
+  const T = travs(it);
+  const parts = T.map((l, k) => { const e = el("i", { class: "s" + SLOTS[k] }); e.style.width = (l.price / total) * 100 + "%"; return e; });
   const dShort = x => x ? new Date(x + "T00:00:00Z").toLocaleDateString("it-IT", { day: "numeric", month: "short", timeZone: "UTC" }) : "";
   const span = state.depart ? `${dShort(state.depart)}${state.roundTrip && state.ret ? ` – ${dShort(state.ret)}` : ""}` : "";
   const tile = el("span", { class: "wtile none", "data-code": d.code }, el("span", { class: "wt-code" }, d.code));
   if (state.depart) wxFetch(d.code, state.depart, (state.roundTrip && state.ret) || state.depart).then(w => paintTile(tile, w));
   // Booking links sit outside the row button (links can't nest in buttons).
-  const links = [[labels.a, A, "a"], [labels.b, B, "b"]].map(([name, l, side]) => l.link
+  const links = T.map((l, k) => [labels[k], l]).map(([name, l]) => l.link
     ? el("a", { class: "cta", href: l.link, target: "_blank", rel: "noopener noreferrer" }, icon("plane"),
         `Volo da ${name}`, el("span", { class: "sr" }, `${l.airline ? ` con ${l.airline}` : ""}, prenota (si apre in una nuova scheda)`))
     : (l.airline ? el("span", {}, `Volo da ${name}: cerca ${l.airline} sul suo sito`) : null));
-  const bk = new URLSearchParams({ ss: `${d.city}, ${d.country}`, group_adults: "2", no_rooms: "1", lang: "it" });
+  const bk = new URLSearchParams({ ss: `${d.city}, ${d.country}`, group_adults: String(T.length), no_rooms: "1", lang: "it" });
   if (state.depart) { bk.set("checkin", state.depart); bk.set("checkout", (state.roundTrip && state.ret) || addDays(state.depart, 2)); }
   links.push(el("a", { class: "cta", href: `https://www.booking.com/searchresults.html?${bk}`, target: "_blank", rel: "noopener noreferrer" },
     icon("bed"), "Hotel", el("span", { class: "sr" }, " su Booking.com (si apre in una nuova scheda)")));
@@ -554,12 +574,11 @@ function row(it, i, labels) {
         el("span", { class: "row-city" }, d.city), i === 0 ? el("span", { class: "best" }, { price: "la più economica", fair: "la più equa", fast: "la più veloce" }[state.sortBy]) : null,
         el("span", { class: "row-country" }, d.country)),
       el("span", { class: "chips" }, chips.map(c => el("span", { class: "chip" }, c))),
-      legLine("a", labels.a, A, currency),
-      legLine("b", labels.b, B, currency)),
+      ...T.map((l, k) => legLine(SLOTS[k], labels[k], l, currency))),
     el("span", { class: "rprice" },
       el("span", { class: "row-total" }, fmt(total, currency)),
-      el("span", { class: "row-sub" }, "in due"),
-      el("span", { class: "split" }, sa, sb),
+      el("span", { class: "row-sub" }, `in ${GROUP[T.length]}`),
+      el("span", { class: "split" }, parts),
       null)),
     el("div", { class: "book" }, links, extras));
 }
@@ -580,9 +599,9 @@ function fillPane(pane) {
     pane.append(el("p", { class: "hint-box" }, why));
     return;
   }
-  const labels = { a: state.a && state.a.city || "Partenza 1", b: state.b && state.b.city || "Partenza 2" };
+  const labels = cityNames();
   const SORTS = [["price", "Più economiche"], ["fair", "Più eque"], ["fast", "Più veloci"]];
-  const key = { price: r => r.total, fair: r => r.priceDiff * 1000 + r.total, fast: r => (r.travelerA.durationMinutes || 0) + (r.travelerB.durationMinutes || 0) };
+  const key = { price: r => r.total, fair: r => r.priceDiff * 1000 + r.total, fast: sumMin };
   const sortBar = el("div", { class: "tools" },
     el("div", { class: "pills", role: "group", "aria-label": "Ordina" }, SORTS.map(([k, label]) => el("button", {
       type: "button", class: "pill", "aria-pressed": String(state.sortBy === k),
@@ -606,18 +625,17 @@ function scanRow(x, i, labels) {
       el("span", { class: "row-place" },
         el("span", { class: "row-city" }, `${fmtDay(x.depart)} → ${fmtDay(x.ret)}`), i === 0 ? el("span", { class: "best" }, { price: "la più economica", fair: "la più equa", fast: "la più veloce" }[state.sortBy]) : null,
         el("span", { class: "row-country" }, `${d.city}, ${d.country}`)),
-      el("span", { class: "row-price" }, el("span", { class: "row-total" }, fmt(b.total, b.currency)), el("span", { class: "row-sub" }, "in due"))),
-    legLine("a", labels.a, b.travelerA, b.currency),
-    legLine("b", labels.b, b.travelerB, b.currency),
+      el("span", { class: "row-price" }, el("span", { class: "row-total" }, fmt(b.total, b.currency)), el("span", { class: "row-sub" }, `in ${GROUP[travs(b).length]}`))),
+    ...travs(b).map((l, k) => legLine(SLOTS[k], labels[k], l, b.currency)),
     syncLine(b),
     el("span", { class: "gap" }, "Vedi le città")));
 }
 function fillScan(pane) {
   const sc = state.scan;
-  const labels = { a: state.a && state.a.city || "Partenza 1", b: state.b && state.b.city || "Partenza 2" };
+  const labels = cityNames();
   const settled = sc.items.filter(x => x.state === "ok" || x.state === "none" || x.state === "err");
   pane.append(el("p", { class: "pane-h" },
-    sc.running ? `Controllo le date: ${settled.length} su ${sc.items.length}…` : `Ho confrontato ${sc.items.length} date. Le più economiche per voi due:`,
+    sc.running ? `Controllo le date: ${settled.length} su ${sc.items.length}…` : `Ho confrontato ${sc.items.length} date. Le più economiche per ${state.n === 2 ? "voi due" : "il gruppo"}:`,
     el("small", {}, `Per ogni data guardo le ${SCAN_CITIES} città più adatte. Prezzi per persona, andata e ritorno.`),
     sc.running ? el("div", { class: "bar", role: "progressbar", "aria-valuemin": "0", "aria-valuemax": String(sc.items.length), "aria-valuenow": String(settled.length) },
       el("i", { style: `width:${Math.round(100 * settled.length / sc.items.length)}%` })) : null));
@@ -686,16 +704,16 @@ function ensureMap() {
 }
 
 function content() {
-  const A = recOf(state.a), B = recOf(state.b);
+  const O = chosen().map(recOf);
   const results = state.data && !state.loading ? state.data.results : [];
   const dests = results.map(r => cityByCode.get(r.destination.code));
-  return { A, B, results, dests };
+  return { O, results, dests };
 }
 
 // Whole world when nothing is chosen or when asked; otherwise frame both origins and every result.
 function targetView() {
-  const { A, B, dests } = content();
-  const pts = [A, B, ...dests].filter(Boolean).map(c => proj(c.lat, c.lon));
+  const { O, dests } = content();
+  const pts = [...O, ...dests].filter(Boolean).map(c => proj(c.lat, c.lon));
   if (!pts.length || state.mapMode === "world") return { ...WORLD };
   const xs = pts.map(p => p.x), ys = pts.map(p => p.y);
   const minX = Math.min(...xs), maxX = Math.max(...xs), minY = Math.min(...ys), maxY = Math.max(...ys);
@@ -737,7 +755,7 @@ function renderDyn(v, o) {
   const cw = mapSvg.getBoundingClientRect().width || 600;
   const u = v.w / cw;
   const f = n => n.toFixed(2);
-  const { A, B, results, dests } = content();
+  const { O, results, dests } = content();
   const selIdx = results.length ? Math.min(state.sel, results.length - 1) : -1;
   const D = selIdx >= 0 ? dests[selIdx] : null;
   const inView = (p, m = 0) => p.x > v.x - m && p.x < v.x + v.w + m && p.y > v.y - m && p.y < v.y + v.h + m;
@@ -748,7 +766,7 @@ function renderDyn(v, o) {
   const L = { dots: [], threads: [], rings: [], tags: [], pins: [], labels: [] };
 
   // quiet dots for every airport city that is not otherwise drawn
-  const special = new Set([A && A.code, B && B.code, ...dests.map(c => c && c.code)]);
+  const special = new Set([...O.map(c => c && c.code), ...dests.map(c => c && c.code)]);
   for (const c of state.cities) {
     if (special.has(c.code)) continue;
     const p = proj(c.lat, c.lon);
@@ -759,7 +777,7 @@ function renderDyn(v, o) {
   const pD = D ? proj(D.lat, D.lon) : null;
   if (pD && o.threads) {
     const draw = o.draw && !reduceMotion();
-    [[A, "var(--a)", 0], [B, "var(--b)", 0.12]].forEach(([c, col, delay]) => {
+    O.map((c, k) => [c, `var(--${SLOTS[k]})`, k * 0.12]).forEach(([c, col, delay]) => {
       if (c) L.threads.push(`<path pathLength="1" class="thread${draw ? " draw" : ""}" style="animation-delay:${delay}s" d="${arc(proj(c.lat, c.lon), pD)}" stroke="${col}" stroke-width="${f(3.6 * u)}"/>`);
     });
   }
@@ -774,7 +792,7 @@ function renderDyn(v, o) {
     taken.push(lr);
     L.labels.push(`<text x="${f(p.x)}" y="${f(yb)}" text-anchor="${an}" font-size="${f(size * u)}" font-weight="650" fill="var(--ink)" stroke-width="${f(4 * u)}">${esc(t)}</text>`);
   };
-  [[A, "var(--a)", state.a], [B, "var(--b)", state.b]].forEach(([c, col, opt]) => {
+  O.map((c, k) => [c, `var(--${SLOTS[k]})`, state[SLOTS[k]]]).forEach(([c, col, opt]) => {
     if (!c) return;
     const p = proj(c.lat, c.lon);
     if (!inView(p)) return;
@@ -824,8 +842,8 @@ function renderDyn(v, o) {
 
 function paintZoomBtn() {
   if (!zoomBtn) return;
-  const { A, B, dests } = content();
-  zoomBtn.hidden = ![A, B, ...dests].some(Boolean);
+  const { O, dests } = content();
+  zoomBtn.hidden = ![...O, ...dests].some(Boolean);
   zoomBtn.textContent = state.mapMode === "world" ? "Avvicina" : "Vedi il mondo";
 }
 
@@ -834,14 +852,15 @@ function paintCaption() {
   const { results } = content();
   const selIdx = results.length ? Math.min(state.sel, results.length - 1) : -1;
   let cap;
-  if (selIdx >= 0 && state.a && state.b) {
+  const names = chosen().filter(Boolean).map(o => o.city), list = names.length > 1 ? `${names.slice(0, -1).join(", ")} e ${names[names.length - 1]}` : names[0];
+  if (selIdx >= 0 && ready()) {
     const r = results[selIdx];
-    cap = `<strong>${esc(r.destination.city)}</strong> · ${esc(fmt(r.total, r.currency))} in due`;
-  } else if (state.a && state.b) {
-    cap = state.scan ? `${esc(state.a.city)} e ${esc(state.b.city)}. Tocca una data per vedere sulla mappa le città dove spendete meno.`
-      : `${esc(state.a.city)} e ${esc(state.b.city)}. Premi “${state.flexOn ? "Trova la data più economica" : "Trova dove vederci"}” per cercare ${state.flexOn ? "il periodo" : "la città"} dove spendete meno.`;
-  } else if (state.a || state.b) {
-    cap = `${esc((state.a || state.b).city)} è sulla mappa. Ora scegli l'altra città.`;
+    cap = `<strong>${esc(r.destination.city)}</strong> · ${esc(fmt(r.total, r.currency))} in ${GROUP[travs(r).length]}`;
+  } else if (ready()) {
+    cap = state.scan ? `${esc(list)}. Tocca una data per vedere sulla mappa le città dove spendete meno.`
+      : `${esc(list)}. Premi “${state.flexOn ? "Trova la data più economica" : "Trova dove vederci"}” per cercare ${state.flexOn ? "il periodo" : "la città"} dove spendete meno.`;
+  } else if (names.length) {
+    cap = `${esc(list)} ${names.length > 1 ? "sono" : "è"} sulla mappa. Ora scegli ${state.n - names.length > 1 ? "le altre città" : "l'altra città"}.`;
   } else {
     cap = "";
   }
@@ -889,9 +908,9 @@ function App(animate) {
     el("span", { id: "prov", class: "mode" })));
 
   const go = el("button", { class: "go", type: "submit" }, state.loading ? "Cerco…" : state.flexOn ? "Trova la data più economica" : "Trova dove vederci");
-  const warn = el("p", { class: "warn", role: "alert" }, "Scegli due città di partenza diverse.");
+  const warn = el("p", { class: "warn", role: "alert" }, "Scegli città di partenza diverse.");
   const refreshGo = () => {
-    const ok = state.a && state.b && !sameCity() && state.depart;
+    const ok = ready() && state.depart;
     go.disabled = !(ok && !state.loading);
     warn.hidden = !sameCity();
   };
@@ -899,9 +918,17 @@ function App(animate) {
 
   const title = el("h1", { class: "sr" }, "MidPoint, dove ci vediamo?");
   const cityRow = (side, ph, label) => el("div", { class: "opt cty" }, el("i", { class: `dot ${side}`, "aria-hidden": "true" }), cityInput(side, ph, label, onCity));
-  const cities = el("div", { class: "cities" },
-    cityRow("a", "La tua città", "Prima città di partenza"),
-    cityRow("b", "La sua città", "Seconda città di partenza"));
+  const PH = { a: "La tua città", b: "La sua città", c: "Terza città", d: "Quarta città" };
+  const reset = () => { scanSeq++; runSeq++; state.scan = null; state.data = null; state.error = ""; state.loading = false; state.sel = 0; };
+  const cities = el("div", { class: "cities" }, slots().map((s, i) => {
+    const r = cityRow(s, PH[s], `Città di partenza ${i + 1}`);
+    if (i >= 2) r.append(el("button", { type: "button", class: "rm", "aria-label": `Togli ${PH[s].toLowerCase()}`,
+      onclick: () => { state[s] = null; state["text" + s.toUpperCase()] = ""; state.n--; reset(); App(); } }, "×"));
+    return r;
+  }));
+  if (state.n < 4) cities.append(el("button", { type: "button", class: "addtrav",
+    onclick: () => { state.n++; reset(); App(); const ins = document.querySelectorAll(".cty input"); ins[ins.length - 1].focus(); } },
+    el("span", { "aria-hidden": "true" }, "+"), "Aggiungi un viaggiatore"));
 
   // Rebuilds the page after a change that alters which options are shown, keeping keyboard focus.
   const rerender = focusId => { App(); const e = focusId && document.getElementById(focusId); if (e) e.focus(); };
@@ -995,14 +1022,14 @@ const scrollToBoard = () => {
 async function useExample(x, y) {
   const [ra, rb] = await Promise.all([API.search(x), API.search(y)]);
   if (!ra[0] || !rb[0]) return;
-  state.a = ra[0]; state.textA = ra[0].text; state.b = rb[0]; state.textB = rb[0].text;
+  state.a = ra[0]; state.textA = ra[0].text; state.b = rb[0]; state.textB = rb[0].text; state.n = 2; state.c = state.d = null; state.textC = state.textD = "";
   state.data = null; state.error = ""; state.sel = 0; state.mapMode = "fit";
   App();
 }
 
 async function runFlex() {
   const dates = scanDates();
-  if (!(state.a && state.b && !sameCity()) || !dates.length) return;
+  if (!ready() || !dates.length) return;
   const my = ++scanSeq;
   const sc = { items: dates.map(([depart, ret]) => ({ depart, ret, state: "wait", best: null })), running: true, error: "" };
   state.scan = sc; state.data = null; state.error = ""; state.loading = false; state.sel = 0; state.mapMode = "fit";
@@ -1014,7 +1041,7 @@ async function runFlex() {
       it.state = "run";
       try {
         const res = await API.meeting({
-          originA: state.a.codes, originB: state.b.codes, departDate: it.depart, returnDate: it.ret,
+          origins: originCodes(), departDate: it.depart, returnDate: it.ret,
           nonStop: state.nonStop, maxTotalBudget: state.budget ? Number(state.budget) : null,
           maxArrivalGapMinutes: state.sync ? syncMinutes() : null, maxCandidates: SCAN_CITIES, limit: 1
         });
@@ -1033,6 +1060,8 @@ async function runFlex() {
 
 function shareUrl() {
   const q = new URLSearchParams({ a: state.a.text, b: state.b.text, d: state.depart });
+  if (state.n > 2) q.set("c", state.c.text);
+  if (state.n > 3) q.set("e", state.d.text);
   if (state.roundTrip && state.ret) q.set("r", state.ret);
   if (state.nonStop) q.set("n", "1");
   return `${location.origin}${location.pathname}?${q}`;
@@ -1040,22 +1069,24 @@ function shareUrl() {
 async function fromUrl() {
   const q = new URLSearchParams(location.search);
   if (!q.get("a") || !q.get("b") || !/^\d{4}-\d{2}-\d{2}$/.test(q.get("d") || "")) return;
-  const [ra, rb] = await Promise.all([API.search(q.get("a")), API.search(q.get("b"))]);
-  if (!ra[0] || !rb[0]) return;
-  state.a = ra[0]; state.textA = ra[0].text; state.b = rb[0]; state.textB = rb[0].text;
+  const keys = ["a", "b", "c", "e"].filter(k => q.get(k));
+  const found = await Promise.all(keys.map(k => API.search(q.get(k))));
+  if (found.some(r => !r[0])) return;
+  state.n = found.length;
+  found.forEach((r, i) => { state[SLOTS[i]] = r[0]; state["text" + SLOTS[i].toUpperCase()] = r[0].text; });
   state.depart = q.get("d"); state.roundTrip = !!q.get("r"); if (q.get("r")) state.ret = q.get("r");
   state.nonStop = q.get("n") === "1";
   run();
 }
 let runSeq = 0;
 async function run() {
-  if (!(state.a && state.b && !sameCity() && state.depart)) return;
+  if (!(ready() && state.depart)) return;
   scanSeq++; state.scan = null; state.sortBy = "price";
   const my = ++runSeq;
   state.loading = true; state.error = ""; state.data = null; state.sel = 0; state.mapMode = "fit";
   App(); scrollToBoard();
   const q = () => ({
-    originA: state.a.codes, originB: state.b.codes, departDate: state.depart,
+    origins: originCodes(), departDate: state.depart,
     returnDate: state.roundTrip ? state.ret : null, nonStop: state.nonStop,
     maxTotalBudget: state.budget ? Number(state.budget) : null,
     maxArrivalGapMinutes: state.sync ? syncMinutes() : null, limit: 12
@@ -1070,7 +1101,7 @@ async function run() {
     if (!wide) return;
     const full = await API.meeting(q());
     if (my !== runSeq || !full.results.length) return;
-    const bySort = { price: r => r.total, fair: r => r.priceDiff * 1000 + r.total, fast: r => (r.travelerA.durationMinutes || 0) + (r.travelerB.durationMinutes || 0) }[state.sortBy];
+    const bySort = { price: r => r.total, fair: r => r.priceDiff * 1000 + r.total, fast: sumMin }[state.sortBy];
     full.results.sort((x, y) => bySort(x) - bySort(y));
     if (full.results[0].total < state.data.results[0].total || full.results.length > state.data.results.length) {
       state.data = full; state.sel = 0; repaintPane(); paintMap({ anim: true });
