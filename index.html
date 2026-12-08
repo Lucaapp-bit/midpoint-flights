@@ -360,6 +360,18 @@ body::before{height:320px}
 .act-ck{width:18px;height:18px;flex:none;align-self:center;accent-color:var(--brand)}
 .act-m{margin-left:auto}
 @media(max-width:640px){.cards .row.cd{min-height:170px}.cd-city{font-size:1.5rem}.cd-total{font-size:1.6rem}}
+
+.cards .row.cd{min-height:168px;background:linear-gradient(135deg,#16345F,#2C6BC4)}
+.cd-bot{margin-top:56px}
+.pkg{margin:2px 0 0}
+.pkg>summary{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:44px;padding:0 14px;border-radius:14px;background:var(--fill);font-size:.9rem;font-weight:550;cursor:pointer;list-style:none}
+.pkg>summary::-webkit-details-marker{display:none}
+.pkg>summary b{font-weight:650;font-variant-numeric:tabular-nums}
+.pkg>summary:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.pkg[open]>summary{border-radius:14px 14px 0 0}
+.pkg .trip{border-radius:0 0 14px 14px;background:var(--fill);padding-top:4px}
+.addons{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.cards .book button.cta span:not(.ico){padding:0;color:#fff}
 </style>
 </head>
 <body>
@@ -487,7 +499,7 @@ const reduceMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matche
 // ---------- state ----------
 // state.a / state.b hold the chosen option ({city, codes, ...}); textA/textB hold what is typed.
 const state = {
-  a: null, b: null, hotel: "std", c: null, d: null, e: null, textA: "", textB: "", textC: "", textD: "", textE: "", n: 2,
+  a: null, b: null, c: null, d: null, e: null, textA: "", textB: "", textC: "", textD: "", textE: "", n: 2,
   depart: plusDays(todayISO(), 30), ret: plusDays(todayISO(), 33),
   roundTrip: true, nonStop: false, sync: false, syncHours: "2", flexOn: false, flexMonths: "2", flexDow: "5", flexNights: "3", scan: null, budget: "",
   loading: false, error: "", data: null, sel: 0, provider: null, cities: [], mapMode: "fit", sortBy: "price"
@@ -630,18 +642,13 @@ function paintTile(tile, w) {
   tile.title = isEn() ? `${w.typical ? "Typical weather for those days" : "Forecast"}: ${w.min}°–${w.max}°C, rain ${w.rainyDays} of ${w.days} days` : `${w.typical ? "Clima tipico di quei giorni" : "Previsioni"}: ${w.min}°–${w.max}°C, pioggia ${w.rainyDays} giorni su ${w.days}`;
 }
 const ADD = new Map();
-const PHOTO = new Map();
-const photoFetch = code => {
-  if (!PHOTO.has(code)) PHOTO.set(code, fetch(`/api/extras?${new URLSearchParams({ code, only: "photo", from: "2030-01-01" })}`)
-    .then(r => r.json()).then(x => x.photo || null).catch(() => null));
-  return PHOTO.get(code);
-};
+const photoUrl = code => `/api/extras?${new URLSearchParams({ code, only: "img", from: "2030-01-01" })}`;
 const HOTEL_MULT = { eco: 0.6, std: 1, comfort: 1.7 };
 const CAR_DAY = 45;
 const nights = () => state.roundTrip && state.ret && state.depart ? Math.max(0, Math.round((Date.parse(state.ret) - Date.parse(state.depart)) / 864e5)) : 0;
-const hotelCost = r => state.hotel === "off" || r.currency !== "EUR" ? 0
-  : Math.round(nights() * Math.ceil(travs(r).length / 2) * (r.destination.hotelNight || 100) * HOTEL_MULT[state.hotel] / 5) * 5;
-const base = r => r.total + hotelCost(r);
+const hotelCost = (r, tier = "std") => r.currency !== "EUR" ? 0
+  : Math.round(nights() * Math.ceil(travs(r).length / 2) * (r.destination.hotelNight || 100) * HOTEL_MULT[tier] / 5) * 5;
+const base = r => r.total;
 function paintPill(pill, w) {
   if (!w) { pill.hidden = true; return; }
   const ic = w.rainyDays / w.days >= 0.4 ? "rain" : w.max >= 17 ? "sun" : "cloud";
@@ -665,7 +672,7 @@ function row(it, i, labels) {
   if (state.depart) wxFetch(d.code, state.depart, (state.roundTrip && state.ret) || state.depart).then(w => paintPill(pill, w));
   const hero = el("button", { type: "button", class: "row cd", "aria-pressed": String(i === state.sel), onclick: () => select(i) });
   hero.style.setProperty("--h", hue);
-  photoFetch(d.code).then(u => { if (!u) return; const im = new Image(); im.onload = () => { hero.style.backgroundImage = `url("${u}")`; hero.classList.add("has"); }; im.src = u; });
+  { const u = photoUrl(d.code), im = new Image(); im.onload = () => { hero.style.backgroundImage = `url("${u}")`; hero.classList.add("has"); }; im.src = u; }
   const price = el("span", { class: "cd-total" }), sub = el("span", { class: "cd-sub" });
   hero.append(
     el("span", { class: "cd-top" }, i === 0 ? el("span", { class: "best" }, tr({ price: "la più economica", fair: "la più equa", fast: "la più veloce" }[state.sortBy])) : el("span"), pill),
@@ -677,21 +684,29 @@ function row(it, i, labels) {
   const trip = el("div", { class: "trip" });
   const line = (label, val, cls) => el("div", { class: "tl " + (cls || "") }, el("span", {}, label), el("b", {}, val));
   const carDays = Math.max(1, nights() + 1);
+  const hasPkg = nights() > 0 && currency === "EUR";
+  add.tier = add.tier || "std";
+  const pkgSum = el("summary", {});
+  const pkg = hasPkg ? el("details", { class: "pkg" }, pkgSum, trip) : null;
+  const tierBtns = [["eco", tr("Economico")], ["std", tr("Standard")], ["comfort", tr("Comfort")]].map(([k, t]) =>
+    el("button", { type: "button", class: "addon", "aria-pressed": String(add.tier === k), onclick: () => { add.tier = k; refresh(); } }, t));
   const carBtn = el("button", { type: "button", class: "addon", "aria-pressed": "false", onclick: () => { add.car = !add.car; refresh(); } });
-  const hasStay = nights() > 0;
+  price.textContent = fmt(total, currency); sub.textContent = inN(T.length);
   function refresh() {
-    const hot = hotelCost(it), car = add.car ? carDays * CAR_DAY : 0, exp = [...add.exp.values()].reduce((x, y) => x + y, 0);
-    const all = total + hot + car + exp, est = hot || car;
-    price.textContent = (est ? "≈ " : "") + fmt(all, currency);
-    sub.textContent = hot || car || exp ? (isEn() ? "trip total" : "totale viaggio") : inN(T.length);
-    const rows = [line(isEn() ? `Flights · ${inN(T.length)}` : `Voli · ${inN(T.length)}`, fmt(total, currency))];
-    if (hot) rows.push(line(isEn() ? `Hotel · ${nights()} ${nights() === 1 ? "night" : "nights"}, ${Math.ceil(T.length / 2)} ${Math.ceil(T.length / 2) === 1 ? "room" : "rooms"}` : `Hotel · ${nights()} ${nights() === 1 ? "notte" : "notti"}, ${Math.ceil(T.length / 2)} ${Math.ceil(T.length / 2) === 1 ? "camera" : "camere"}`, "≈ " + fmt(hot, currency)));
+    if (!hasPkg) return;
+    const hot = hotelCost(it, add.tier), car = add.car ? carDays * CAR_DAY : 0, exp = [...add.exp.values()].reduce((x, y) => x + y, 0);
+    const all = total + hot + car + exp;
+    pkgSum.replaceChildren(el("span", {}, isEn() ? "Full trip: hotel, car, activities" : "Pacchetto: hotel, auto, esperienze"), el("b", {}, "≈ " + fmt(all, currency)));
+    const rooms = Math.ceil(T.length / 2), nn = nights();
+    const rows = [line(isEn() ? `Flights · ${inN(T.length)}` : `Voli · ${inN(T.length)}`, fmt(total, currency)),
+      line(isEn() ? `Hotel · ${nn} ${nn === 1 ? "night" : "nights"}, ${rooms} ${rooms === 1 ? "room" : "rooms"}` : `Hotel · ${nn} ${nn === 1 ? "notte" : "notti"}, ${rooms} ${rooms === 1 ? "camera" : "camere"}`, "≈ " + fmt(hot, currency))];
     if (car) rows.push(line(isEn() ? `Car · ${carDays} ${carDays === 1 ? "day" : "days"}` : `Auto · ${carDays} ${carDays === 1 ? "giorno" : "giorni"}`, "≈ " + fmt(car, currency)));
     if (exp) rows.push(line(isEn() ? "Things to do" : "Esperienze", fmt(exp, currency)));
-    if (rows.length > 1) rows.push(line(isEn() ? `Per person` : "A persona", (est ? "≈ " : "") + fmt(all / T.length, currency), "pp"));
-    trip.replaceChildren(...rows);
+    rows.push(line(isEn() ? "Per person" : "A persona", "≈ " + fmt(all / T.length, currency), "pp"));
+    tierBtns.forEach((b2, k) => b2.setAttribute("aria-pressed", String(add.tier === ["eco", "std", "comfort"][k])));
     carBtn.setAttribute("aria-pressed", String(add.car));
     carBtn.textContent = (add.car ? "✓ " : "+ ") + (isEn() ? "Car" : "Auto") + ` ≈ ${fmt(carDays * CAR_DAY, currency)}`;
+    trip.replaceChildren(...rows, el("div", { class: "addons" }, ...tierBtns, carBtn));
   }
   // Booking links sit outside the row button (links can't nest in buttons).
   const links = T.map((l, k) => [labels[k], l]).map(([name, l]) => l.link
@@ -732,13 +747,12 @@ function row(it, i, labels) {
   });
   extras.append(body);
   refresh();
-  const addons = hasStay && currency === "EUR" ? el("div", { class: "addons" }, carBtn) : null;
   return el("li", { class: "card" }, hero,
     el("div", { class: "cd-body" },
       chips.length ? el("span", { class: "chips" }, chips.map(c => el("span", { class: "chip" }, c))) : null,
       ...T.map((l, k) => legLine(SLOTS[k], labels[k], l, currency)),
       el("span", { class: "split" }, parts),
-      trip, addons),
+      pkg),
     el("div", { class: "book" }, links, extras));
 }
 function fillPane(pane) {
@@ -1015,7 +1029,7 @@ function paintCaption() {
   const names = chosen().filter(Boolean).map(o => o.city), list = names.length > 1 ? `${names.slice(0, -1).join(", ")} ${isEn() ? "and" : "e"} ${names[names.length - 1]}` : names[0];
   if (selIdx >= 0 && ready()) {
     const r = results[selIdx];
-    cap = `<strong>${esc(r.destination.city)}</strong> · ${esc(fmt(base(r), r.currency))} ${hotelCost(r) ? (isEn() ? "with hotel" : "con hotel") : inN(travs(r).length)}`;
+    cap = `<strong>${esc(r.destination.city)}</strong> · ${esc(fmt(r.total, r.currency))} ${inN(travs(r).length)}`;
   } else if (ready()) {
     cap = state.scan ? (isEn() ? `${esc(list)}. Tap a date to see on the map where you spend least.` : `${esc(list)}. Tocca una data per vedere sulla mappa le città dove spendete meno.`)
       : isEn() ? `${esc(list)}. Press “${tr(state.flexOn ? "Trova la data più economica" : "Trova dove vederci")}” to find the ${state.flexOn ? "period" : "city"} where you spend least.` : `${esc(list)}. Premi “${state.flexOn ? "Trova la data più economica" : "Trova dove vederci"}” per cercare ${state.flexOn ? "il periodo" : "la città"} dove spendete meno.`;
@@ -1152,8 +1166,6 @@ function App(animate) {
 
   const panel = el("div", { class: "panel" }, cities, seg, dateRows,
     optRow(tr("Budget"), null, el("span", { class: "money" }, bud, el("span", { "aria-hidden": "true" }, "€"))),
-    optRow(tr("Hotel"), tr("Stima per camera doppia"), sel(state.hotel, [["off", tr("Nessuno")], ["eco", tr("Economico")], ["std", tr("Standard")], ["comfort", tr("Comfort")]],
-      v => { state.hotel = v; if (state.data && state.data.results) { const key = { price: base, fair: r => r.priceDiff * 1000 + base(r), fast: sumMin }[state.sortBy]; state.data.results.sort((x, y) => key(x) - key(y)); state.sel = 0; repaintPane(); paintMap({ anim: true }); } }, tr("Tipo di hotel"))),
     optRow(tr("Solo voli diretti"), null, switchEl("sw-ns", tr("Solo voli diretti"), state.nonStop, v => { state.nonStop = v; })),
     syncRow, hrsRow);
 
@@ -1226,7 +1238,6 @@ async function runFlex() {
 function shareUrl() {
   const q = new URLSearchParams({ a: state.a.text, b: state.b.text, d: state.depart });
   if (state.n > 2) q.set("c", state.c.text);
-  if (state.hotel !== "std") q.set("h", state.hotel);
   if (state.n > 3) q.set("e", state.d.text);
   if (state.n > 4) q.set("f", state.e.text);
   if (state.roundTrip && state.ret) q.set("r", state.ret);
@@ -1236,7 +1247,6 @@ function shareUrl() {
 async function fromUrl() {
   const q = new URLSearchParams(location.search);
   if (!q.get("a") || !q.get("b") || !/^\d{4}-\d{2}-\d{2}$/.test(q.get("d") || "")) return;
-  if (["off", "eco", "comfort"].includes(q.get("h"))) state.hotel = q.get("h");
   const keys = ["a", "b", "c", "e", "f"].filter(k => q.get(k));
   const found = await Promise.all(keys.map(k => API.search(q.get(k))));
   if (found.some(r => !r[0])) return;

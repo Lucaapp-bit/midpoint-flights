@@ -64,18 +64,32 @@ async function photo(city, country) {
 async function photoOf(city) {
   try {
     const r = await fetch(`https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(city.replace(/ /g, "_"))}`,
-      { headers: { "User-Agent": "MidPointFlights/1.0 (midpoint-flights.vercel.app)" }, signal: AbortSignal.timeout(4000) });
+      { headers: { "User-Agent": UA }, signal: AbortSignal.timeout(4000) });
     if (!r.ok) return null;
     const j = await r.json();
-    if (j.type === "disambiguation") return null;
-    const src = (j.thumbnail && j.thumbnail.source) || null;
-    return src ? src.replace(/\/\d+px-/, "/800px-") : null;
+    if (j.type === "disambiguation" || !j.thumbnail) return null;
+    // Wikimedia only serves standard thumbnail widths, and never larger than the original.
+    const ow = (j.originalimage && j.originalimage.width) || 0;
+    const w = ow >= 960 ? 960 : ow >= 500 ? 500 : 0;
+    return w ? j.thumbnail.source.replace(/\/\d+px-/, `/${w}px-`) : j.thumbnail.source;
   } catch { return null; }
 }
+const UA = "MidPointFlights/1.0 (https://midpoint-flights.vercel.app; contact via site)";
 
 module.exports = async (req, res) => {
   const { code, from, to, only, lang } = req.query || {};
   const airport = code ? getAirport(String(code).toUpperCase()) : null;
+  if (only === "img") {
+    if (!airport) return res.status(404).end();
+    try {
+      const u = await photo(airport.city, airport.country);
+      const r = u && await fetch(u, { headers: { "User-Agent": UA }, signal: AbortSignal.timeout(6000) });
+      if (!r || !r.ok) return res.status(404).end();
+      res.setHeader("Content-Type", r.headers.get("content-type") || "image/jpeg");
+      res.setHeader("Cache-Control", "public, s-maxage=2592000, max-age=86400, stale-while-revalidate=86400");
+      return res.status(200).end(Buffer.from(await r.arrayBuffer()));
+    } catch { return res.status(404).end(); }
+  }
   if (only === "photo") {
     if (!airport) return res.status(400).json({ error: "code" });
     res.setHeader("Cache-Control", "public, s-maxage=604800, stale-while-revalidate=2592000");
