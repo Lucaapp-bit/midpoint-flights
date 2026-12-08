@@ -16,7 +16,7 @@
   --paper:#EAF0F7; --brand:#0A6CFF; --brand-d:#0553CC; --navy:#0B2A5B; --good:#0E7C57; --good-bg:#DDF3EA; --surface:#FFFFFF; --sea:#DDE7EB; --land:#FAFBFB;
   --ink:#0F2236; --ink-2:#566778; --fill:rgba(15,34,54,.06); --fill-2:rgba(15,34,54,.12);
   --line:rgba(15,34,54,.12); --line-2:rgba(15,34,54,.4);
-  --a:#D9650A; --b:#0B8A80; --c:#6B4FD3; --d:#C2306B; --err:#A3301F;
+  --a:#D9650A; --b:#0B8A80; --c:#6B4FD3; --d:#C2306B; --e:#2F7DD1; --err:#A3301F;
   --ui:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",system-ui,sans-serif;
   --display:"Bricolage Grotesque",var(--ui);
   --shadow:0 1px 2px rgba(15,34,54,.05),0 16px 40px -18px rgba(15,34,54,.24);
@@ -162,6 +162,7 @@ select.pill{padding-right:32px;font-weight:550;cursor:pointer;background-repeat:
 .leg.b .leg-line{background:var(--b)}
 .leg.c .leg-line{background:var(--c)}
 .leg.d .leg-line{background:var(--d)}
+.leg.e .leg-line{background:var(--e)}
 .leg-name{font-weight:550}
 .leg-price{font-variant-numeric:tabular-nums;font-weight:600}
 .leg-info{grid-column:2/-1;color:var(--ink-2);font-size:.85rem}
@@ -171,6 +172,7 @@ select.pill{padding-right:32px;font-weight:550;cursor:pointer;background-repeat:
 .split .sb{background:var(--b)}
 .split .sc{background:var(--c)}
 .split .sd{background:var(--d)}
+.split .se{background:var(--e)}
 .gap{display:block;font-size:.82rem;color:var(--ink-2)}
 .gap.sync{margin-top:2px;color:var(--ink);font-weight:500}
 .book{display:flex;flex-wrap:wrap;gap:8px;margin:0;padding:0 18px 16px}
@@ -196,6 +198,7 @@ select.pill{padding-right:32px;font-weight:550;cursor:pointer;background-repeat:
 .dot.b{background:var(--b)}
 .dot.c{background:var(--c)}
 .dot.d{background:var(--d)}
+.dot.e{background:var(--e)}
 .cty .rm{flex:none;width:32px;height:32px;margin-right:4px;border:0;border-radius:50%;background:transparent;color:var(--ink-2);font:500 1.3rem/1 var(--display);cursor:pointer}
 .cty .rm:hover{background:var(--fill);color:var(--ink)}
 .cty .rm:focus-visible{outline:2px solid var(--ink)}
@@ -331,7 +334,7 @@ const EN = {
   "Non riesco a contattare il server. Riprova tra un attimo.": "Can't reach the server. Try again in a moment.",
   "Qualcosa non ha funzionato. Riprova.": "Something went wrong. Try again.",
   "Servono almeno due partenze e la data.": "Enter at least two departure cities and a date.",
-  "Al massimo quattro viaggiatori.": "Four travelers at most.",
+  
   "Troppi aeroporti di partenza.": "Too many departure airports.",
   "Aeroporto di partenza non valido.": "Invalid departure airport.",
   "Le città di partenza devono essere diverse.": "Departure cities must be different.",
@@ -357,7 +360,8 @@ const EN = {
   "Prezzi di prova. Con un fornitore reale collegato diventano tariffe vere.": "Sample prices. They become live fares once a real provider is connected.",
   "Cerco…": "Searching…", "Trova la data più economica": "Find the cheapest date", "Trova dove vederci": "Find where to meet",
   "Scegli città di partenza diverse.": "Choose different departure cities.",
-  "La tua città": "Your city", "La sua città": "Their city", "Terza città": "Third city", "Quarta città": "Fourth city",
+  "La tua città": "Your city", "La sua città": "Their city", "Terza città": "Third city", "Quarta città": "Fourth city", "Quinta città": "Fifth city", "Al massimo cinque viaggiatori.": "Five travelers at most.",
+  "Invia al gruppo": "Send to the group", "Copiato": "Copied",
   "Aggiungi un viaggiatore": "Add a traveler",
   "Tipo di date": "Date type", "Date fisse": "Fixed dates", "Date flessibili": "Flexible dates",
   "Data di andata": "Departure date", "Data di ritorno": "Return date",
@@ -446,19 +450,19 @@ const reduceMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matche
 // ---------- state ----------
 // state.a / state.b hold the chosen option ({city, codes, ...}); textA/textB hold what is typed.
 const state = {
-  a: null, b: null, c: null, d: null, textA: "", textB: "", textC: "", textD: "", n: 2,
+  a: null, b: null, c: null, d: null, e: null, textA: "", textB: "", textC: "", textD: "", textE: "", n: 2,
   depart: plusDays(todayISO(), 30), ret: plusDays(todayISO(), 33),
   roundTrip: true, nonStop: false, sync: false, syncHours: "2", flexOn: false, flexMonths: "2", flexDow: "5", flexNights: "3", scan: null, budget: "",
   loading: false, error: "", data: null, sel: 0, provider: null, cities: [], mapMode: "fit", sortBy: "price"
 };
 const cityByCode = new Map();
 const isLive = () => !!state.provider && !state.provider.startsWith("mock") && !state.testMode;
-const SLOTS = ["a", "b", "c", "d"];
+const SLOTS = ["a", "b", "c", "d", "e"];
 const slots = () => SLOTS.slice(0, state.n);
 const chosen = () => slots().map(s => state[s]);
 const sameCity = () => { const c = chosen().filter(Boolean).map(o => o.city); return new Set(c).size < c.length; };
 const ready = () => chosen().every(Boolean) && !sameCity();
-const GROUP_IT = ["", "", "due", "tre", "quattro"], GROUP_EN = ["", "", "two", "three", "four"];
+const GROUP_IT = ["", "", "due", "tre", "quattro", "cinque"], GROUP_EN = ["", "", "two", "three", "four", "five"];
 const inN = n => isEn() ? `for ${GROUP_EN[n]}` : `in ${GROUP_IT[n]}`;
 const travs = it => it.travelers || [it.travelerA, it.travelerB];
 const cityNames = () => slots().map((s, i) => state[s] && state[s].city || `Partenza ${i + 1}`);
@@ -607,6 +611,12 @@ function row(it, i, labels) {
     icon("bed"), "Hotel", el("span", { class: "sr" }, isEn() ? " on Booking.com (opens in a new tab)" : " su Booking.com (si apre in una nuova scheda)")));
   links.push(el("a", { class: "cta", href: "https://www.hertz.com/rentacar/reservation/", target: "_blank", rel: "noopener noreferrer" },
     icon("car"), tr("Auto"), el("span", { class: "sr" }, isEn() ? " on Hertz (opens in a new tab)" : " su Hertz (si apre in una nuova scheda)")));
+  links.push(el("button", { type: "button", class: "cta", onclick: async ev => {
+    const btn = ev.currentTarget, days = state.depart ? (state.roundTrip && state.ret ? `${fmtDay(state.depart)} – ${fmtDay(state.ret)}` : fmtDay(state.depart)) : "";
+    const lines = T.map((l, k) => `${labels[k]}: ${fmt(l.price, currency)}${l.link ? ` ${l.link}` : ""}`);
+    const text = `${isEn() ? "Let's meet in" : "Punto d'incontro:"} ${d.city}${days ? ` (${days})` : ""} · ${fmt(total, currency)} ${inN(T.length)}\n${lines.join("\n")}`;
+    try { if (navigator.share) await navigator.share({ text }); else { await navigator.clipboard.writeText(text); btn.lastChild.textContent = tr("Copiato"); setTimeout(() => { btn.lastChild.textContent = tr("Invia al gruppo"); }, 2000); } } catch {}
+  } }, icon("send"), el("span", {}, tr("Invia al gruppo"))));
   const extras = el("details", { class: "extras" }, el("summary", { class: "cta" }, icon("compass"), tr("Esperienze")));
   const body = el("div", { class: "extras-body" });
   let loaded = false;
@@ -948,6 +958,7 @@ const ICONS = {
   plane: '<path d="M17.8 19.2 16 11l3.5-3.5a2.1 2.1 0 0 0-3-3L13 8 4.8 6.2 3.4 7.6l6.4 3.4-3.1 3.1-3-.5L3 15l3.5 1.5L8 20l1.4-.7-.5-3 3.1-3.1 3.4 6.4z"/>',
   bed: '<path d="M2 20v-8a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v8M4 10V6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v4M12 4v6M2 18h20"/>',
   car: '<path d="M19 17h2c.6 0 1-.4 1-1v-3c0-.9-.7-1.7-1.5-1.9C18.7 10.6 16 10 16 10s-1.3-1.4-2.2-2.3c-.5-.4-1.1-.7-1.8-.7H5c-.6 0-1.1.4-1.4.9l-1.4 2.9A3.7 3.7 0 0 0 2 12v4c0 .6.4 1 1 1h2M9 17h6"/><circle cx="7" cy="17" r="2"/><circle cx="17" cy="17" r="2"/>',
+  send: '<path d="m22 2-7 20-4-9-9-4zM22 2 11 13"/>',
   compass: '<circle cx="12" cy="12" r="10"/><path d="m16.2 7.8-2.1 6.3-6.3 2.1 2.1-6.3z"/>'
 };
 function icon(name) {
@@ -983,7 +994,7 @@ function App(animate) {
 
   const title = el("h1", { class: "sr" }, tr("MidPoint, dove ci vediamo?"));
   const cityRow = (side, ph, label) => el("div", { class: "opt cty" }, el("i", { class: `dot ${side}`, "aria-hidden": "true" }), cityInput(side, ph, label, onCity));
-  const PH = { a: tr("La tua città"), b: tr("La sua città"), c: tr("Terza città"), d: tr("Quarta città") };
+  const PH = { a: tr("La tua città"), b: tr("La sua città"), c: tr("Terza città"), d: tr("Quarta città"), e: tr("Quinta città") };
   const reset = () => { scanSeq++; runSeq++; state.scan = null; state.data = null; state.error = ""; state.loading = false; state.sel = 0; };
   const cities = el("div", { class: "cities" }, slots().map((s, i) => {
     const r = cityRow(s, PH[s], isEn() ? `Departure city ${i + 1}` : `Città di partenza ${i + 1}`);
@@ -991,7 +1002,7 @@ function App(animate) {
       onclick: () => { state[s] = null; state["text" + s.toUpperCase()] = ""; state.n--; reset(); App(); } }, "×"));
     return r;
   }));
-  if (state.n < 4) cities.append(el("button", { type: "button", class: "addtrav",
+  if (state.n < 5) cities.append(el("button", { type: "button", class: "addtrav",
     onclick: () => { state.n++; reset(); App(); const ins = document.querySelectorAll(".cty input"); ins[ins.length - 1].focus(); } },
     el("span", { "aria-hidden": "true" }, "+"), tr("Aggiungi un viaggiatore")));
 
@@ -1087,7 +1098,7 @@ const scrollToBoard = () => {
 async function useExample(x, y) {
   const [ra, rb] = await Promise.all([API.search(x), API.search(y)]);
   if (!ra[0] || !rb[0]) return;
-  state.a = ra[0]; state.textA = ra[0].text; state.b = rb[0]; state.textB = rb[0].text; state.n = 2; state.c = state.d = null; state.textC = state.textD = "";
+  state.a = ra[0]; state.textA = ra[0].text; state.b = rb[0]; state.textB = rb[0].text; state.n = 2; state.c = state.d = state.e = null; state.textC = state.textD = state.textE = "";
   state.data = null; state.error = ""; state.sel = 0; state.mapMode = "fit";
   App();
 }
@@ -1127,6 +1138,7 @@ function shareUrl() {
   const q = new URLSearchParams({ a: state.a.text, b: state.b.text, d: state.depart });
   if (state.n > 2) q.set("c", state.c.text);
   if (state.n > 3) q.set("e", state.d.text);
+  if (state.n > 4) q.set("f", state.e.text);
   if (state.roundTrip && state.ret) q.set("r", state.ret);
   if (state.nonStop) q.set("n", "1");
   return `${location.origin}${location.pathname}?${q}`;
@@ -1134,7 +1146,7 @@ function shareUrl() {
 async function fromUrl() {
   const q = new URLSearchParams(location.search);
   if (!q.get("a") || !q.get("b") || !/^\d{4}-\d{2}-\d{2}$/.test(q.get("d") || "")) return;
-  const keys = ["a", "b", "c", "e"].filter(k => q.get(k));
+  const keys = ["a", "b", "c", "e", "f"].filter(k => q.get(k));
   const found = await Promise.all(keys.map(k => API.search(q.get(k))));
   if (found.some(r => !r[0])) return;
   state.n = found.length;

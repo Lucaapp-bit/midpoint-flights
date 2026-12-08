@@ -4,7 +4,7 @@ const { farePerDestination, CITY_CODES } = require("./_travelpayouts.js");
 const { amadeusLeg, addAirlineNames, pickCombo, mergeLegs } = require("./_amadeus.js");
 
 const MAX_ORIGINS = 6;
-const MAX_TRAVELERS = 4;
+const MAX_TRAVELERS = 5;
 const REAL_CANDIDATES = 16;
 const { ignavLeg, addLinks, enabled: ignavOn } = require("./_ignav.js");
 const AMADEUS_POOL = 36; // ranked list for Amadeus: priced in order, stops once TARGET_RESULTS found
@@ -134,7 +134,7 @@ module.exports = async (req, res) => {
     return res.status(400).json({ error: "Servono almeno due partenze e la data." });
   }
   if (groups.length > MAX_TRAVELERS) {
-    return res.status(400).json({ error: "Al massimo quattro viaggiatori." });
+    return res.status(400).json({ error: "Al massimo cinque viaggiatori." });
   }
   if (groups.some((g) => g.length > MAX_ORIGINS)) {
     return res.status(400).json({ error: "Troppi aeroporti di partenza." });
