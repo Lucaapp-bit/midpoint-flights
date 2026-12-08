@@ -380,6 +380,24 @@ body::before{height:320px}
 .addon:disabled{opacity:1;cursor:default;background:var(--fill-2);border-color:transparent}
 .act-hint{margin:8px 0 6px;font-size:.82rem;color:var(--ink-2)}
 @media(max-width:640px){.cards .row.cd{min-height:210px}}
+
+/* ---- design review fixes ---- */
+.hero{padding:6px 0 22px;color:#fff;max-width:34rem}
+.hero h1{margin:0;font:650 clamp(1.9rem,4.6vw,2.7rem)/1.1 var(--display);letter-spacing:-.03em}
+.hero p{margin:8px 0 0;font-size:1.02rem;line-height:1.4;color:rgba(255,255,255,.86)}
+.fld input::placeholder{color:#66758A;opacity:1;font-weight:500}
+.share{color:var(--brand-d)}
+.sumrow{display:flex;justify-content:space-between;align-items:center;gap:12px;width:100%;min-height:52px;padding:0 18px;border:0;border-top:1px solid var(--line);background:transparent;color:var(--ink-2);font:500 .92rem var(--ui);text-align:left;cursor:pointer}
+.sumrow b{color:var(--brand-d);font-weight:650}
+.sumrow:hover{background:var(--fill)}
+.sumrow:focus-visible{outline:2px solid var(--ink);outline-offset:-2px}
+.opts[hidden]{display:none}
+.lang{min-height:40px;min-width:44px}
+.pill,.addon{min-height:40px}
+.addon.sm{min-height:36px}
+.seg button{min-height:40px}
+@media (pointer:coarse){.pill,.addon,.seg button,.share{min-height:44px}.addon.sm{min-height:40px}.lang{min-height:44px}}
+@media(max-width:640px){.hero{padding-bottom:16px}.hero p{font-size:.96rem}}
 </style>
 </head>
 <body>
@@ -418,7 +436,7 @@ const EN = {
   "Cerco…": "Searching…", "Trova la data più economica": "Find the cheapest date", "Trova dove vederci": "Find where to meet",
   "Scegli città di partenza diverse.": "Choose different departure cities.",
   "La tua città": "Your city", "La sua città": "Their city", "Terza città": "Third city", "Quarta città": "Fourth city", "Quinta città": "Fifth city", "Al massimo cinque viaggiatori.": "Five travelers at most.",
-  "Invia al gruppo": "Send to the group", "Stima per camera doppia": "Estimate per double room", "Nessuno": "None", "Economico": "Budget", "Standard": "Standard", "Comfort": "Comfort", "Tipo di hotel": "Hotel type", "Copiato": "Copied",
+  "Invia al gruppo": "Send to the group", "Dove vi incontrate?": "Where do you meet?", "Il volo più economico per tutti, partendo da città diverse.": "The cheapest flights for everyone, leaving from different cities.", "Modifica": "Edit", "Diretti": "Nonstop", "Stima per camera doppia": "Estimate per double room", "Nessuno": "None", "Economico": "Budget", "Standard": "Standard", "Comfort": "Comfort", "Tipo di hotel": "Hotel type", "Copiato": "Copied",
   "Aggiungi un viaggiatore": "Add a traveler",
   "Tipo di date": "Date type", "Date fisse": "Fixed dates", "Date flessibili": "Flexible dates",
   "Data di andata": "Departure date", "Data di ritorno": "Return date",
@@ -1088,7 +1106,7 @@ function logoMark() {
 function App(animate) {
   root.innerHTML = "";
   closers.clear();
-  const wrap = el("div", { class: "wrap" });
+  const wrap = el("div", { class: "wrap", role: "main" });
 
   wrap.append(el("header", { class: "top" },
     el("div", { class: "brand-line" },
@@ -1106,7 +1124,7 @@ function App(animate) {
   };
   const onCity = kind => { refreshGo(); paintMap(kind === "type" ? { keep: true } : { anim: true }); };
 
-  const title = el("h1", { class: "sr" }, tr("MidPoint, dove ci vediamo?"));
+  const title = el("div", { class: "hero" }, el("h1", {}, tr("Dove vi incontrate?")), el("p", {}, tr("Il volo più economico per tutti, partendo da città diverse.")));
   const cityRow = (side, ph, label) => el("div", { class: "opt cty" }, el("i", { class: `dot ${side}`, "aria-hidden": "true" }), cityInput(side, ph, label, onCity));
   const PH = { a: tr("La tua città"), b: tr("La sua città"), c: tr("Terza città"), d: tr("Quarta città"), e: tr("Quinta città") };
   const reset = () => { scanSeq++; runSeq++; state.scan = null; state.data = null; state.error = ""; state.loading = false; state.sel = 0; };
@@ -1177,10 +1195,19 @@ function App(animate) {
   const hrsRow = optRow(tr("Differenza massima"), null, el("span", { class: "stepper" }, hMinus, hrsOut, hPlus));
   hrsRow.id = "hrsrow";
 
-  const panel = el("div", { class: "panel" }, cities, seg, dateRows,
+  const opts = el("div", { class: "opts" }, seg, dateRows,
     optRow(tr("Budget"), null, el("span", { class: "money" }, bud, el("span", { "aria-hidden": "true" }, "€"))),
     optRow(tr("Solo voli diretti"), null, switchEl("sw-ns", tr("Solo voli diretti"), state.nonStop, v => { state.nonStop = v; })),
     syncRow, hrsRow);
+  // After a search the options fold into one summary line, so the results come first.
+  const folded = !!(state.data || state.scan) && !state.editing;
+  opts.hidden = folded;
+  const dShort2 = x => new Date(x + "T00:00:00Z").toLocaleDateString(loc(), { day: "numeric", month: "short", timeZone: "UTC" });
+  const summary = folded ? el("button", { type: "button", class: "sumrow", onclick: () => { state.editing = true; App(); } },
+    el("span", {}, [state.flexOn ? tr("Date flessibili") : state.depart ? `${dShort2(state.depart)}${state.roundTrip && state.ret ? ` – ${dShort2(state.ret)}` : ""}` : "",
+      state.budget ? `≤ ${state.budget} €` : "", state.nonStop ? tr("Diretti") : "", state.sync ? tr("Arrivi insieme") : ""].filter(Boolean).join(" · ")),
+    el("b", {}, tr("Modifica"))) : null;
+  const panel = el("div", { class: "panel" }, cities, summary, opts);
 
   // map + results
   const pane = el("div", { class: "pane", id: "pane", "aria-live": "polite" });
@@ -1220,7 +1247,7 @@ async function useExample(x, y) {
 async function runFlex() {
   const dates = scanDates();
   if (!ready() || !dates.length) return;
-  const my = ++scanSeq;
+  const my = ++scanSeq; state.editing = false;
   const sc = { items: dates.map(([depart, ret]) => ({ depart, ret, state: "wait", best: null })), running: true, error: "" };
   state.scan = sc; state.data = null; state.error = ""; state.loading = false; state.sel = 0; state.mapMode = "fit";
   App(); scrollToBoard();
@@ -1272,7 +1299,7 @@ async function fromUrl() {
 let runSeq = 0;
 async function run() {
   if (!(ready() && state.depart)) return;
-  scanSeq++; state.scan = null; state.sortBy = "price";
+  scanSeq++; state.scan = null; state.sortBy = "price"; state.editing = false;
   const my = ++runSeq;
   state.loading = true; state.error = ""; state.data = null; state.sel = 0; state.mapMode = "fit";
   App(); scrollToBoard();
