@@ -279,8 +279,9 @@ select.pill{padding-right:32px;font-weight:550;cursor:pointer;background-repeat:
 .share:hover{background:var(--surface)}
 /* ---------- uniform action buttons ---------- */
 .cards .book{display:flex;flex-wrap:wrap;gap:8px;padding:12px 20px 18px 16px;align-items:flex-start}
-.cards .book a.cta,.cards .book .extras summary.cta{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 18px;border-radius:999px;background:var(--brand);color:#fff;font:600 .95rem var(--ui);box-shadow:0 6px 16px -8px rgba(10,108,255,.8);cursor:pointer;list-style:none;white-space:nowrap}
-.cards .book a.cta:hover,.cards .book .extras summary.cta:hover{background:var(--brand-d);color:#fff}
+.cards .book a.cta,.cards .book button.cta,.cards .book .extras summary.cta{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 18px;border-radius:999px;background:var(--brand);color:#fff;font:600 .95rem var(--ui);box-shadow:0 6px 16px -8px rgba(10,108,255,.8);cursor:pointer;list-style:none;white-space:nowrap}
+.cards .book a.cta:hover,.cards .book button.cta:hover,.cards .book .extras summary.cta:hover{background:var(--brand-d);color:#fff}
+.cards .book button.cta{border:0}
 .cards .book span.ico{display:inline-flex;padding:0;color:#fff;opacity:1;background:none;border:0}
 .cards .book span.ico svg{display:block;stroke:#fff}
 .cards .book .extras{padding:0;margin:0}
@@ -312,7 +313,7 @@ body::before{height:320px}
 .rprice .row-total{font-size:1.7rem}
 .rprice .split{width:64px}
 .cards .book{gap:6px 8px;padding:10px 20px 4px 16px;align-items:center}
-.cards .book a.cta{min-height:40px}
+.cards .book a.cta,.cards .book button.cta{min-height:40px}
 .cards .book a.alt{min-height:36px;padding:0 10px;background:transparent;box-shadow:none;color:var(--ink-2);font-weight:550}
 .cards .book a.alt:hover{background:var(--fill);color:var(--ink)}
 .cards .extras{padding:0 20px 14px 16px;margin-top:-4px}
@@ -323,6 +324,42 @@ body::before{height:320px}
 .foot{padding:18px 0 36px}
 @media(max-width:640px){.rowx{grid-template-columns:80px minmax(0,1fr);gap:12px}.wtile{min-height:100px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}.thread.draw{animation:none}}
+
+/* ---- result cards v2: photo hero, trip total ---- */
+.cards>li{border-radius:24px}
+.cards .row.cd{position:relative;display:flex;flex-direction:column;justify-content:space-between;gap:0;width:100%;min-height:190px;padding:14px 16px 14px;border:0;border-radius:0;color:#fff;text-align:left;
+  background:linear-gradient(135deg,hsl(var(--h) 55% 38%),hsl(calc(var(--h) + 40) 60% 55%));background-size:cover;background-position:center;cursor:pointer}
+.cards .row.cd::before{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(8,20,40,.28) 0%,rgba(8,20,40,0) 38%,rgba(8,20,40,.78) 100%)}
+.cards .row.cd>*{position:relative}
+.cd-top{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
+.cards .cd .best{margin:0;background:rgba(255,255,255,.94);color:#0B6B3A}
+.wpill{display:inline-flex;align-items:center;gap:6px;padding:5px 10px;border-radius:999px;font:600 .8rem/1 var(--display);backdrop-filter:blur(6px);color:#fff;background:rgba(20,30,50,.5)}
+.wpill[hidden]{display:none}
+.wpill.ice{background:rgba(43,89,195,.85)}.wpill.cool{background:rgba(27,111,134,.85)}.wpill.mild{background:rgba(43,143,95,.88)}.wpill.warm{background:rgba(224,125,16,.92)}.wpill.hot{background:rgba(217,58,51,.9)}
+.cd-bot{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;margin-top:70px}
+.cd-city{display:block;font:650 1.7rem/1.1 var(--display);letter-spacing:-.025em;text-shadow:0 1px 12px rgba(0,0,0,.35)}
+.cd-country{display:block;margin-top:3px;font-size:.86rem;opacity:.92}
+.cd-price{text-align:right;flex:none}
+.cd-total{display:block;font:650 1.8rem/1.1 var(--display);letter-spacing:-.02em;font-variant-numeric:tabular-nums;text-shadow:0 1px 12px rgba(0,0,0,.35)}
+.cd-sub{display:block;font-size:.8rem;opacity:.92}
+.cd-body{padding:14px 18px 4px}
+.cd-body .leg{margin-top:10px;font-size:.93rem}
+.cd-body .chips{display:flex;margin:0 0 2px}
+.cd-body .split{width:100%;margin:14px 0 10px}
+.trip{display:grid;gap:6px;margin:0;padding:12px 14px;border-radius:16px;background:var(--fill);font-size:.9rem}
+.trip:empty{display:none}
+.tl{display:flex;justify-content:space-between;gap:12px}
+.tl b{font-weight:650;font-variant-numeric:tabular-nums}
+.tl.pp{margin-top:2px;padding-top:8px;border-top:1px solid var(--line);color:var(--ink)}
+.addons{display:flex;gap:8px;margin-top:10px}
+.addon{min-height:34px;padding:0 14px;border:1.5px solid var(--fill-2);border-radius:999px;background:transparent;color:var(--ink);font:600 .86rem var(--display);cursor:pointer}
+.addon[aria-pressed="true"]{background:var(--navy);border-color:var(--navy);color:#fff}
+.addon:focus-visible,.act-ck:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.cards .book{padding:12px 18px 18px 18px}
+.acts li{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+.act-ck{width:18px;height:18px;flex:none;align-self:center;accent-color:var(--brand)}
+.act-m{margin-left:auto}
+@media(max-width:640px){.cards .row.cd{min-height:170px}.cd-city{font-size:1.5rem}.cd-total{font-size:1.6rem}}
 </style>
 </head>
 <body>
@@ -361,7 +398,7 @@ const EN = {
   "Cerco…": "Searching…", "Trova la data più economica": "Find the cheapest date", "Trova dove vederci": "Find where to meet",
   "Scegli città di partenza diverse.": "Choose different departure cities.",
   "La tua città": "Your city", "La sua città": "Their city", "Terza città": "Third city", "Quarta città": "Fourth city", "Quinta città": "Fifth city", "Al massimo cinque viaggiatori.": "Five travelers at most.",
-  "Invia al gruppo": "Send to the group", "Copiato": "Copied",
+  "Invia al gruppo": "Send to the group", "Stima per camera doppia": "Estimate per double room", "Nessuno": "None", "Economico": "Budget", "Standard": "Standard", "Comfort": "Comfort", "Tipo di hotel": "Hotel type", "Copiato": "Copied",
   "Aggiungi un viaggiatore": "Add a traveler",
   "Tipo di date": "Date type", "Date fisse": "Fixed dates", "Date flessibili": "Flexible dates",
   "Data di andata": "Departure date", "Data di ritorno": "Return date",
@@ -450,7 +487,7 @@ const reduceMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matche
 // ---------- state ----------
 // state.a / state.b hold the chosen option ({city, codes, ...}); textA/textB hold what is typed.
 const state = {
-  a: null, b: null, c: null, d: null, e: null, textA: "", textB: "", textC: "", textD: "", textE: "", n: 2,
+  a: null, b: null, hotel: "std", c: null, d: null, e: null, textA: "", textB: "", textC: "", textD: "", textE: "", n: 2,
   depart: plusDays(todayISO(), 30), ret: plusDays(todayISO(), 33),
   roundTrip: true, nonStop: false, sync: false, syncHours: "2", flexOn: false, flexMonths: "2", flexDow: "5", flexNights: "3", scan: null, budget: "",
   loading: false, error: "", data: null, sel: 0, provider: null, cities: [], mapMode: "fit", sortBy: "price"
@@ -592,14 +629,70 @@ function paintTile(tile, w) {
     el("span", { class: "sr" }, isEn() ? `${w.typical ? "Typically" : "Forecast"} ${w.min} to ${w.max} degrees, rain ${w.rainyDays} of ${w.days} days` : `${w.typical ? "Di solito" : "Previsto"} ${w.min} - ${w.max} gradi, pioggia ${w.rainyDays} giorni su ${w.days}`));
   tile.title = isEn() ? `${w.typical ? "Typical weather for those days" : "Forecast"}: ${w.min}°–${w.max}°C, rain ${w.rainyDays} of ${w.days} days` : `${w.typical ? "Clima tipico di quei giorni" : "Previsioni"}: ${w.min}°–${w.max}°C, pioggia ${w.rainyDays} giorni su ${w.days}`;
 }
+const ADD = new Map();
+const PHOTO = new Map();
+const photoFetch = code => {
+  if (!PHOTO.has(code)) PHOTO.set(code, fetch(`/api/extras?${new URLSearchParams({ code, only: "photo", from: "2030-01-01" })}`)
+    .then(r => r.json()).then(x => x.photo || null).catch(() => null));
+  return PHOTO.get(code);
+};
+const HOTEL_MULT = { eco: 0.6, std: 1, comfort: 1.7 };
+const CAR_DAY = 45;
+const nights = () => state.roundTrip && state.ret && state.depart ? Math.max(0, Math.round((Date.parse(state.ret) - Date.parse(state.depart)) / 864e5)) : 0;
+const hotelCost = r => state.hotel === "off" || r.currency !== "EUR" ? 0
+  : Math.round(nights() * Math.ceil(travs(r).length / 2) * (r.destination.hotelNight || 100) * HOTEL_MULT[state.hotel] / 5) * 5;
+const base = r => r.total + hotelCost(r);
+function paintPill(pill, w) {
+  if (!w) { pill.hidden = true; return; }
+  const ic = w.rainyDays / w.days >= 0.4 ? "rain" : w.max >= 17 ? "sun" : "cloud";
+  pill.hidden = false; pill.className = "wpill " + tone(w.max);
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  svg.setAttribute("viewBox", "0 0 28 28"); svg.setAttribute("width", "16"); svg.setAttribute("height", "16"); svg.setAttribute("aria-hidden", "true");
+  svg.setAttribute("fill", "none"); svg.setAttribute("stroke", "currentColor"); svg.setAttribute("stroke-width", "2"); svg.setAttribute("stroke-linecap", "round"); svg.setAttribute("stroke-linejoin", "round");
+  svg.innerHTML = ICON[ic];
+  pill.replaceChildren(svg, el("span", {}, `${w.min}°–${w.max}°`));
+  pill.title = isEn() ? `${w.typical ? "Typical weather for those days" : "Forecast"}: ${w.min}°–${w.max}°C, rain ${w.rainyDays} of ${w.days} days` : `${w.typical ? "Clima tipico di quei giorni" : "Previsioni"}: ${w.min}°–${w.max}°C, pioggia ${w.rainyDays} giorni su ${w.days}`;
+}
 function row(it, i, labels) {
   const { destination: d, total, currency } = it;
   const T = travs(it);
-  const parts = T.map((l, k) => { const e = el("i", { class: "s" + SLOTS[k] }); e.style.width = (l.price / total) * 100 + "%"; return e; });
+  const hue = [...d.code].reduce((h, c) => h * 31 + c.charCodeAt(0), 7) % 360;
+  if (!ADD.has(d.code)) ADD.set(d.code, { car: false, exp: new Map() });
+  const add = ADD.get(d.code);
   const dShort = x => x ? new Date(x + "T00:00:00Z").toLocaleDateString(loc(), { day: "numeric", month: "short", timeZone: "UTC" }) : "";
   const span = state.depart ? `${dShort(state.depart)}${state.roundTrip && state.ret ? ` – ${dShort(state.ret)}` : ""}` : "";
-  const tile = el("span", { class: "wtile none", "data-code": d.code }, el("span", { class: "wt-code" }, d.code));
-  if (state.depart) wxFetch(d.code, state.depart, (state.roundTrip && state.ret) || state.depart).then(w => paintTile(tile, w));
+  const pill = el("span", { class: "wpill", hidden: "" });
+  if (state.depart) wxFetch(d.code, state.depart, (state.roundTrip && state.ret) || state.depart).then(w => paintPill(pill, w));
+  const hero = el("button", { type: "button", class: "row cd", "aria-pressed": String(i === state.sel), onclick: () => select(i) });
+  hero.style.setProperty("--h", hue);
+  photoFetch(d.code).then(u => { if (!u) return; const im = new Image(); im.onload = () => { hero.style.backgroundImage = `url("${u}")`; hero.classList.add("has"); }; im.src = u; });
+  const price = el("span", { class: "cd-total" }), sub = el("span", { class: "cd-sub" });
+  hero.append(
+    el("span", { class: "cd-top" }, i === 0 ? el("span", { class: "best" }, tr({ price: "la più economica", fair: "la più equa", fast: "la più veloce" }[state.sortBy])) : el("span"), pill),
+    el("span", { class: "cd-bot" },
+      el("span", { class: "cd-place" }, el("span", { class: "cd-city" }, d.city), el("span", { class: "cd-country" }, [d.country, span].filter(Boolean).join(" · "))),
+      el("span", { class: "cd-price" }, price, sub)));
+  const chips = state.sync && it.arrivalGapMinutes != null ? [it.arrivalGapMinutes <= 10 ? tr("Arrivi insieme") : (isEn() ? `Arrive ${it.arrivalGapMinutes} min apart` : `Arrivi a ${it.arrivalGapMinutes} min`)] : [];
+  const parts = T.map((l, k) => { const e = el("i", { class: "s" + SLOTS[k] }); e.style.width = (l.price / total) * 100 + "%"; return e; });
+  const trip = el("div", { class: "trip" });
+  const line = (label, val, cls) => el("div", { class: "tl " + (cls || "") }, el("span", {}, label), el("b", {}, val));
+  const carDays = Math.max(1, nights() + 1);
+  const carBtn = el("button", { type: "button", class: "addon", "aria-pressed": "false", onclick: () => { add.car = !add.car; refresh(); } });
+  const hasStay = nights() > 0;
+  function refresh() {
+    const hot = hotelCost(it), car = add.car ? carDays * CAR_DAY : 0, exp = [...add.exp.values()].reduce((x, y) => x + y, 0);
+    const all = total + hot + car + exp, est = hot || car;
+    price.textContent = (est ? "≈ " : "") + fmt(all, currency);
+    sub.textContent = hot || car || exp ? (isEn() ? "trip total" : "totale viaggio") : inN(T.length);
+    const rows = [line(isEn() ? `Flights · ${inN(T.length)}` : `Voli · ${inN(T.length)}`, fmt(total, currency))];
+    if (hot) rows.push(line(isEn() ? `Hotel · ${nights()} ${nights() === 1 ? "night" : "nights"}, ${Math.ceil(T.length / 2)} ${Math.ceil(T.length / 2) === 1 ? "room" : "rooms"}` : `Hotel · ${nights()} ${nights() === 1 ? "notte" : "notti"}, ${Math.ceil(T.length / 2)} ${Math.ceil(T.length / 2) === 1 ? "camera" : "camere"}`, "≈ " + fmt(hot, currency)));
+    if (car) rows.push(line(isEn() ? `Car · ${carDays} ${carDays === 1 ? "day" : "days"}` : `Auto · ${carDays} ${carDays === 1 ? "giorno" : "giorni"}`, "≈ " + fmt(car, currency)));
+    if (exp) rows.push(line(isEn() ? "Things to do" : "Esperienze", fmt(exp, currency)));
+    if (rows.length > 1) rows.push(line(isEn() ? `Per person` : "A persona", (est ? "≈ " : "") + fmt(all / T.length, currency), "pp"));
+    trip.replaceChildren(...rows);
+    carBtn.setAttribute("aria-pressed", String(add.car));
+    carBtn.textContent = (add.car ? "✓ " : "+ ") + (isEn() ? "Car" : "Auto") + ` ≈ ${fmt(carDays * CAR_DAY, currency)}`;
+  }
   // Booking links sit outside the row button (links can't nest in buttons).
   const links = T.map((l, k) => [labels[k], l]).map(([name, l]) => l.link
     ? el("a", { class: "cta", href: l.link, target: "_blank", rel: "noopener noreferrer" }, icon("plane"),
@@ -629,6 +722,8 @@ function row(it, i, labels) {
       const x = await (await fetch(`/api/extras?${q}`)).json();
       body.textContent = "";
       const acts = (x.activities || []).map(a => el("li", {},
+        a.price != null ? el("input", { type: "checkbox", class: "act-ck", "aria-label": isEn() ? "Add to trip total" : "Aggiungi al totale", checked: add.exp.has(a.link || a.title) ? "" : null,
+          onchange: ev => { if (ev.target.checked) add.exp.set(a.link || a.title, a.price * T.length); else add.exp.delete(a.link || a.title); refresh(); } }) : null,
         a.link ? el("a", { href: a.link, target: "_blank", rel: "noopener noreferrer" }, a.title) : a.title,
         el("span", { class: "act-m" }, [a.price != null ? `${isEn() ? "from" : "da"} ${fmt(a.price, a.currency)}` : "", a.rating ? `★ ${a.rating}` : ""].filter(Boolean).join("  "))));
       if (acts.length) body.append(el("ul", { class: "acts" }, acts));
@@ -636,22 +731,14 @@ function row(it, i, labels) {
     } catch { body.textContent = tr("Nessuna attività disponibile per questa città."); loaded = false; }
   });
   extras.append(body);
-  const chips = state.sync && it.arrivalGapMinutes != null ? [it.arrivalGapMinutes <= 10 ? tr("Arrivi insieme") : (isEn() ? `Arrive ${it.arrivalGapMinutes} min apart` : `Arrivi a ${it.arrivalGapMinutes} min`)] : [];
-  return el("li", { class: "card" }, el("button", {
-    type: "button", class: "row rowx", "aria-pressed": String(i === state.sel), onclick: () => select(i)
-  },
-    tile,
-    el("span", { class: "rmain" },
-      el("span", { class: "row-place" },
-        el("span", { class: "row-city" }, d.city), i === 0 ? el("span", { class: "best" }, tr({ price: "la più economica", fair: "la più equa", fast: "la più veloce" }[state.sortBy])) : null,
-        el("span", { class: "row-country" }, d.country)),
-      el("span", { class: "chips" }, chips.map(c => el("span", { class: "chip" }, c))),
-      ...T.map((l, k) => legLine(SLOTS[k], labels[k], l, currency))),
-    el("span", { class: "rprice" },
-      el("span", { class: "row-total" }, fmt(total, currency)),
-      el("span", { class: "row-sub" }, inN(T.length)),
+  refresh();
+  const addons = hasStay && currency === "EUR" ? el("div", { class: "addons" }, carBtn) : null;
+  return el("li", { class: "card" }, hero,
+    el("div", { class: "cd-body" },
+      chips.length ? el("span", { class: "chips" }, chips.map(c => el("span", { class: "chip" }, c))) : null,
+      ...T.map((l, k) => legLine(SLOTS[k], labels[k], l, currency)),
       el("span", { class: "split" }, parts),
-      null)),
+      trip, addons),
     el("div", { class: "book" }, links, extras));
 }
 function fillPane(pane) {
@@ -673,7 +760,7 @@ function fillPane(pane) {
   }
   const labels = cityNames();
   const SORTS = [["price", tr("Più economiche")], ["fair", tr("Più eque")], ["fast", tr("Più veloci")]];
-  const key = { price: r => r.total, fair: r => r.priceDiff * 1000 + r.total, fast: sumMin };
+  const key = { price: base, fair: r => r.priceDiff * 1000 + base(r), fast: sumMin };
   const sortBar = el("div", { class: "tools" },
     el("div", { class: "pills", role: "group", "aria-label": tr("Ordina") }, SORTS.map(([k, label]) => el("button", {
       type: "button", class: "pill", "aria-pressed": String(state.sortBy === k),
@@ -901,7 +988,7 @@ function renderDyn(v, o) {
       if (!inView(p)) continue;
       L.rings.push(`<g data-i="${i}" style="cursor:pointer"><title>${esc(results[i].destination.city)}</title><circle cx="${f(p.x)}" cy="${f(p.y)}" r="${f(15 * u)}" fill="transparent"/><circle cx="${f(p.x)}" cy="${f(p.y)}" r="${f(5.5 * u)}" fill="var(--surface)" stroke="var(--ink)" stroke-width="${f(1.6 * u)}"/></g>`);
     }
-    const fs = sel ? 13 : 12, price = fmt(results[i].total, results[i].currency), txt = sel ? `${results[i].destination.city} ${price}` : price;
+    const fs = sel ? 13 : 12, price = fmt(base(results[i]), results[i].currency), txt = sel ? `${results[i].destination.city} ${price}` : price;
     const W = (textW(txt, fs) + 14) * u, H = (sel ? 26 : 20) * u;
     const r = place(p, W, H);
     if (!r && !sel) continue;
@@ -928,7 +1015,7 @@ function paintCaption() {
   const names = chosen().filter(Boolean).map(o => o.city), list = names.length > 1 ? `${names.slice(0, -1).join(", ")} ${isEn() ? "and" : "e"} ${names[names.length - 1]}` : names[0];
   if (selIdx >= 0 && ready()) {
     const r = results[selIdx];
-    cap = `<strong>${esc(r.destination.city)}</strong> · ${esc(fmt(r.total, r.currency))} ${inN(travs(r).length)}`;
+    cap = `<strong>${esc(r.destination.city)}</strong> · ${esc(fmt(base(r), r.currency))} ${hotelCost(r) ? (isEn() ? "with hotel" : "con hotel") : inN(travs(r).length)}`;
   } else if (ready()) {
     cap = state.scan ? (isEn() ? `${esc(list)}. Tap a date to see on the map where you spend least.` : `${esc(list)}. Tocca una data per vedere sulla mappa le città dove spendete meno.`)
       : isEn() ? `${esc(list)}. Press “${tr(state.flexOn ? "Trova la data più economica" : "Trova dove vederci")}” to find the ${state.flexOn ? "period" : "city"} where you spend least.` : `${esc(list)}. Premi “${state.flexOn ? "Trova la data più economica" : "Trova dove vederci"}” per cercare ${state.flexOn ? "il periodo" : "la città"} dove spendete meno.`;
@@ -1065,6 +1152,8 @@ function App(animate) {
 
   const panel = el("div", { class: "panel" }, cities, seg, dateRows,
     optRow(tr("Budget"), null, el("span", { class: "money" }, bud, el("span", { "aria-hidden": "true" }, "€"))),
+    optRow(tr("Hotel"), tr("Stima per camera doppia"), sel(state.hotel, [["off", tr("Nessuno")], ["eco", tr("Economico")], ["std", tr("Standard")], ["comfort", tr("Comfort")]],
+      v => { state.hotel = v; if (state.data && state.data.results) { const key = { price: base, fair: r => r.priceDiff * 1000 + base(r), fast: sumMin }[state.sortBy]; state.data.results.sort((x, y) => key(x) - key(y)); state.sel = 0; repaintPane(); paintMap({ anim: true }); } }, tr("Tipo di hotel"))),
     optRow(tr("Solo voli diretti"), null, switchEl("sw-ns", tr("Solo voli diretti"), state.nonStop, v => { state.nonStop = v; })),
     syncRow, hrsRow);
 
@@ -1137,6 +1226,7 @@ async function runFlex() {
 function shareUrl() {
   const q = new URLSearchParams({ a: state.a.text, b: state.b.text, d: state.depart });
   if (state.n > 2) q.set("c", state.c.text);
+  if (state.hotel !== "std") q.set("h", state.hotel);
   if (state.n > 3) q.set("e", state.d.text);
   if (state.n > 4) q.set("f", state.e.text);
   if (state.roundTrip && state.ret) q.set("r", state.ret);
@@ -1146,6 +1236,7 @@ function shareUrl() {
 async function fromUrl() {
   const q = new URLSearchParams(location.search);
   if (!q.get("a") || !q.get("b") || !/^\d{4}-\d{2}-\d{2}$/.test(q.get("d") || "")) return;
+  if (["off", "eco", "comfort"].includes(q.get("h"))) state.hotel = q.get("h");
   const keys = ["a", "b", "c", "e", "f"].filter(k => q.get(k));
   const found = await Promise.all(keys.map(k => API.search(q.get(k))));
   if (found.some(r => !r[0])) return;
@@ -1178,7 +1269,7 @@ async function run() {
     if (!wide) return;
     const full = await API.meeting(q());
     if (my !== runSeq || !full.results.length) return;
-    const bySort = { price: r => r.total, fair: r => r.priceDiff * 1000 + r.total, fast: sumMin }[state.sortBy];
+    const bySort = { price: base, fair: r => r.priceDiff * 1000 + base(r), fast: sumMin }[state.sortBy];
     full.results.sort((x, y) => bySort(x) - bySort(y));
     if (full.results[0].total < state.data.results[0].total || full.results.length > state.data.results.length) {
       state.data = full; state.sel = 0; repaintPane(); paintMap({ anim: true });

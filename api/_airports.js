@@ -158,6 +158,23 @@ Object.assign(COUNTRY_IT, WORLD.WORLD_COUNTRY_IT);
 const itCity = (c, lang) => (lang === "en" ? c : CITY_IT[c] || c);
 const itCountry = (c, lang) => (lang === "en" ? c : COUNTRY_IT[c] || c);
 
+// Indicative mid-range double room per night in EUR (an estimate, not a live price).
+const HOTEL_COUNTRY = {
+  UK: 140, France: 130, Netherlands: 150, Germany: 105, Spain: 100, Italy: 115, Austria: 110, Switzerland: 180,
+  Portugal: 95, Ireland: 140, Denmark: 140, Sweden: 120, Norway: 150, Finland: 115, Czechia: 80, Hungary: 80,
+  Poland: 70, Greece: 90, Turkey: 70, Belgium: 105, Latvia: 70, Estonia: 80, Lithuania: 70, Bulgaria: 60,
+  Romania: 65, Serbia: 60, Croatia: 95, Slovenia: 90, Slovakia: 70, Albania: 60, Malta: 95, Cyprus: 90, Iceland: 160,
+  "United States": 170, Canada: 140, Mexico: 80, "United Arab Emirates": 120, Qatar: 120, Israel: 150, Egypt: 50,
+  Morocco: 55, Tunisia: 50, Jordan: 70, India: 45, Thailand: 50, Vietnam: 40, Indonesia: 50, Japan: 100,
+  "South Korea": 90, China: 70, Singapore: 150, "Hong Kong": 130, Australia: 140, "New Zealand": 120,
+  "South Africa": 70, Brazil: 60, Argentina: 60, Georgia: 55, Armenia: 50, Azerbaijan: 60
+};
+const HOTEL_CITY = {
+  Amsterdam: 170, Zurich: 200, Geneva: 190, Paris: 160, London: 160, Rome: 130, Venice: 150, Florence: 130,
+  Dubrovnik: 130, Reykjavik: 160, Copenhagen: 150, Oslo: 160, Istanbul: 80, Milan: 125, Barcelona: 115
+};
+const hotelNight = (a) => HOTEL_CITY[a.city] || HOTEL_COUNTRY[a.country] || 100;
+
 const AIRPORTS = ROWS.map(([code, city, country, lat, lon, hub, name]) => ({
   code, city, country, lat, lon, hub: !!hub, name
 }));
@@ -276,5 +293,5 @@ function listCities(lang = "it") {
 }
 
 module.exports = {
-  AIRPORTS, getAirport, distanceKm, searchAirports, primaryAirports, listCities, itCity, itCountry
+  AIRPORTS, getAirport, distanceKm, searchAirports, primaryAirports, listCities, itCity, itCountry, hotelNight
 };

@@ -57,9 +57,30 @@ async function activities(airport, lang) {
   }));
 }
 
+// City photo from Wikipedia (free, no key). Cached at the edge for a week.
+async function photo(city, country) {
+  return (await photoOf(city)) || (await photoOf(`${city}, ${country}`));
+}
+async function photoOf(city) {
+  try {
+    const r = await fetch(`https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(city.replace(/ /g, "_"))}`,
+      { headers: { "User-Agent": "MidPointFlights/1.0 (midpoint-flights.vercel.app)" }, signal: AbortSignal.timeout(4000) });
+    if (!r.ok) return null;
+    const j = await r.json();
+    if (j.type === "disambiguation") return null;
+    const src = (j.thumbnail && j.thumbnail.source) || null;
+    return src ? src.replace(/\/\d+px-/, "/800px-") : null;
+  } catch { return null; }
+}
+
 module.exports = async (req, res) => {
   const { code, from, to, only, lang } = req.query || {};
   const airport = code ? getAirport(String(code).toUpperCase()) : null;
+  if (only === "photo") {
+    if (!airport) return res.status(400).json({ error: "code" });
+    res.setHeader("Cache-Control", "public, s-maxage=604800, stale-while-revalidate=2592000");
+    return res.status(200).json({ photo: await photo(airport.city, airport.country) });
+  }
   if (!airport || !DATE.test(from || "")) return res.status(400).json({ error: "Servono code e from." });
   const end = DATE.test(to || "") ? to : from;
   const [w, a] = await Promise.allSettled([
