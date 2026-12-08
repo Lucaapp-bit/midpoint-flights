@@ -372,6 +372,14 @@ body::before{height:320px}
 .pkg .trip{border-radius:0 0 14px 14px;background:var(--fill);padding-top:4px}
 .addons{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
 .cards .book button.cta span:not(.ico){padding:0;color:#fff}
+
+.cards .row.cd{min-height:230px;background-position:center 62%}
+.cd-bot{margin-top:100px}
+.pkg .trip .addons:first-child{margin:2px 0 6px}
+.addon.sm{min-height:30px;padding:0 12px;font-size:.8rem}
+.addon:disabled{opacity:1;cursor:default;background:var(--fill-2);border-color:transparent}
+.act-hint{margin:8px 0 6px;font-size:.82rem;color:var(--ink-2)}
+@media(max-width:640px){.cards .row.cd{min-height:210px}}
 </style>
 </head>
 <body>
@@ -668,7 +676,7 @@ function row(it, i, labels) {
   const add = ADD.get(d.code);
   const dShort = x => x ? new Date(x + "T00:00:00Z").toLocaleDateString(loc(), { day: "numeric", month: "short", timeZone: "UTC" }) : "";
   const span = state.depart ? `${dShort(state.depart)}${state.roundTrip && state.ret ? ` – ${dShort(state.ret)}` : ""}` : "";
-  const pill = el("span", { class: "wpill", hidden: "" });
+  const pill = el("span", { class: "wpill" }); pill.hidden = true;
   if (state.depart) wxFetch(d.code, state.depart, (state.roundTrip && state.ret) || state.depart).then(w => paintPill(pill, w));
   const hero = el("button", { type: "button", class: "row cd", "aria-pressed": String(i === state.sel), onclick: () => select(i) });
   hero.style.setProperty("--h", hue);
@@ -685,28 +693,52 @@ function row(it, i, labels) {
   const line = (label, val, cls) => el("div", { class: "tl " + (cls || "") }, el("span", {}, label), el("b", {}, val));
   const carDays = Math.max(1, nights() + 1);
   const hasPkg = nights() > 0 && currency === "EUR";
-  add.tier = add.tier || "std";
+  if (add.tier === undefined) Object.assign(add, { tier: "std", hotel: true, expOn: false });
   const pkgSum = el("summary", {});
+  const actsBox = el("div", { class: "extras-body" }); actsBox.hidden = true;
   const pkg = hasPkg ? el("details", { class: "pkg" }, pkgSum, trip) : null;
-  const tierBtns = [["eco", tr("Economico")], ["std", tr("Standard")], ["comfort", tr("Comfort")]].map(([k, t]) =>
-    el("button", { type: "button", class: "addon", "aria-pressed": String(add.tier === k), onclick: () => { add.tier = k; refresh(); } }, t));
-  const carBtn = el("button", { type: "button", class: "addon", "aria-pressed": "false", onclick: () => { add.car = !add.car; refresh(); } });
   price.textContent = fmt(total, currency); sub.textContent = inN(T.length);
+  const chip = (label, on, fn, fixed) => { const b = el("button", { type: "button", class: "addon", "aria-pressed": String(on), onclick: fn }, (fixed || on ? "✓ " : "+ ") + label); if (fixed) b.disabled = true; return b; };
+  let actsLoaded = false;
+  async function fillActs() {
+    if (actsLoaded) return; actsLoaded = true;
+    actsBox.textContent = tr("Carico…");
+    try {
+      const q = new URLSearchParams({ code: d.code, from: state.depart || "", to: (state.roundTrip && state.ret) || state.depart || "", only: "activities", lang: L });
+      const x = await (await fetch(`/api/extras?${q}`)).json();
+      actsBox.textContent = "";
+      const acts = (x.activities || []).map(a => el("li", {},
+        a.price != null ? (() => { const c = el("input", { type: "checkbox", class: "act-ck", "aria-label": isEn() ? "Add to trip total" : "Aggiungi al totale",
+          onchange: ev => { if (ev.target.checked) add.exp.set(a.link || a.title, a.price * T.length); else add.exp.delete(a.link || a.title); refresh(); } }); c.checked = add.exp.has(a.link || a.title); return c; })() : null,
+        a.link ? el("a", { href: a.link, target: "_blank", rel: "noopener noreferrer" }, a.title) : a.title,
+        el("span", { class: "act-m" }, [a.price != null ? `${isEn() ? "from" : "da"} ${fmt(a.price, a.currency)}` : "", a.rating ? `★ ${a.rating}` : ""].filter(Boolean).join("  "))));
+      if (acts.length) actsBox.append(el("p", { class: "act-hint" }, isEn() ? "Tick the ones you want (price per person × travelers)." : "Spunta quelle che vuoi (prezzo a persona × viaggiatori)."), el("ul", { class: "acts" }, acts));
+      else actsBox.textContent = tr("Nessuna attività disponibile per questa città.");
+    } catch { actsBox.textContent = tr("Nessuna attività disponibile per questa città."); actsLoaded = false; }
+  }
   function refresh() {
     if (!hasPkg) return;
-    const hot = hotelCost(it, add.tier), car = add.car ? carDays * CAR_DAY : 0, exp = [...add.exp.values()].reduce((x, y) => x + y, 0);
+    const hot = add.hotel ? hotelCost(it, add.tier) : 0, car = add.car ? carDays * CAR_DAY : 0;
+    const exp = add.expOn ? [...add.exp.values()].reduce((x, y) => x + y, 0) : 0;
     const all = total + hot + car + exp;
-    pkgSum.replaceChildren(el("span", {}, isEn() ? "Full trip: hotel, car, activities" : "Pacchetto: hotel, auto, esperienze"), el("b", {}, "≈ " + fmt(all, currency)));
+    const names = [isEn() ? "flights" : "voli", add.hotel && "hotel", add.car && (isEn() ? "car" : "auto"), add.expOn && (isEn() ? "activities" : "esperienze")].filter(Boolean);
+    const cap = names.join(" + ");
+    pkgSum.replaceChildren(el("span", {}, (isEn() ? "Package: " : "Pacchetto: ") + cap), el("b", {}, (hot || car ? "≈ " : "") + fmt(all, currency)));
     const rooms = Math.ceil(T.length / 2), nn = nights();
-    const rows = [line(isEn() ? `Flights · ${inN(T.length)}` : `Voli · ${inN(T.length)}`, fmt(total, currency)),
-      line(isEn() ? `Hotel · ${nn} ${nn === 1 ? "night" : "nights"}, ${rooms} ${rooms === 1 ? "room" : "rooms"}` : `Hotel · ${nn} ${nn === 1 ? "notte" : "notti"}, ${rooms} ${rooms === 1 ? "camera" : "camere"}`, "≈ " + fmt(hot, currency))];
-    if (car) rows.push(line(isEn() ? `Car · ${carDays} ${carDays === 1 ? "day" : "days"}` : `Auto · ${carDays} ${carDays === 1 ? "giorno" : "giorni"}`, "≈ " + fmt(car, currency)));
-    if (exp) rows.push(line(isEn() ? "Things to do" : "Esperienze", fmt(exp, currency)));
-    rows.push(line(isEn() ? "Per person" : "A persona", "≈ " + fmt(all / T.length, currency), "pp"));
-    tierBtns.forEach((b2, k) => b2.setAttribute("aria-pressed", String(add.tier === ["eco", "std", "comfort"][k])));
-    carBtn.setAttribute("aria-pressed", String(add.car));
-    carBtn.textContent = (add.car ? "✓ " : "+ ") + (isEn() ? "Car" : "Auto") + ` ≈ ${fmt(carDays * CAR_DAY, currency)}`;
-    trip.replaceChildren(...rows, el("div", { class: "addons" }, ...tierBtns, carBtn));
+    const rows = [line(isEn() ? `Flights · ${inN(T.length)}` : `Voli · ${inN(T.length)}`, fmt(total, currency))];
+    if (add.hotel) rows.push(line(isEn() ? `Hotel · ${nn} ${nn === 1 ? "night" : "nights"}, ${rooms} ${rooms === 1 ? "room" : "rooms"}` : `Hotel · ${nn} ${nn === 1 ? "notte" : "notti"}, ${rooms} ${rooms === 1 ? "camera" : "camere"}`, "≈ " + fmt(hot, currency)));
+    if (add.car) rows.push(line(isEn() ? `Car · ${carDays} ${carDays === 1 ? "day" : "days"}` : `Auto · ${carDays} ${carDays === 1 ? "giorno" : "giorni"}`, "≈ " + fmt(car, currency)));
+    if (add.expOn) rows.push(line(isEn() ? "Things to do" : "Esperienze", exp ? fmt(exp, currency) : (isEn() ? "pick below" : "scegli sotto")));
+    rows.push(line(isEn() ? "Per person" : "A persona", (hot || car ? "≈ " : "") + fmt(all / T.length, currency), "pp"));
+    const toggles = el("div", { class: "addons" },
+      chip(isEn() ? "Flights" : "Voli", true, null, true),
+      chip("Hotel", add.hotel, () => { add.hotel = !add.hotel; refresh(); }),
+      chip(isEn() ? "Car" : "Auto", add.car, () => { add.car = !add.car; refresh(); }),
+      chip(isEn() ? "Activities" : "Esperienze", add.expOn, () => { add.expOn = !add.expOn; if (add.expOn) fillActs(); refresh(); }));
+    const tiers = add.hotel ? el("div", { class: "addons tiers" }, ...[["eco", tr("Economico")], ["std", tr("Standard")], ["comfort", tr("Comfort")]].map(([k, t]) =>
+      el("button", { type: "button", class: "addon sm", "aria-pressed": String(add.tier === k), onclick: () => { add.tier = k; refresh(); } }, t))) : null;
+    actsBox.hidden = !add.expOn;
+    trip.replaceChildren(...[toggles, tiers, ...rows, actsBox].filter(Boolean));
   }
   // Booking links sit outside the row button (links can't nest in buttons).
   const links = T.map((l, k) => [labels[k], l]).map(([name, l]) => l.link
@@ -725,35 +757,16 @@ function row(it, i, labels) {
     const text = `${isEn() ? "Let's meet in" : "Punto d'incontro:"} ${d.city}${days ? ` (${days})` : ""} · ${fmt(total, currency)} ${inN(T.length)}\n${lines.join("\n")}`;
     try { if (navigator.share) await navigator.share({ text }); else { await navigator.clipboard.writeText(text); btn.lastChild.textContent = tr("Copiato"); setTimeout(() => { btn.lastChild.textContent = tr("Invia al gruppo"); }, 2000); } } catch {}
   } }, icon("send"), el("span", {}, tr("Invia al gruppo"))));
-  const extras = el("details", { class: "extras" }, el("summary", { class: "cta" }, icon("compass"), tr("Esperienze")));
-  const body = el("div", { class: "extras-body" });
-  let loaded = false;
-  extras.addEventListener("toggle", async () => {
-    if (!extras.open || loaded) return;
-    loaded = true;
-    body.textContent = tr("Carico…");
-    try {
-      const q = new URLSearchParams({ code: d.code, from: state.depart || "", to: (state.roundTrip && state.ret) || state.depart || "", only: "activities", lang: L });
-      const x = await (await fetch(`/api/extras?${q}`)).json();
-      body.textContent = "";
-      const acts = (x.activities || []).map(a => el("li", {},
-        a.price != null ? el("input", { type: "checkbox", class: "act-ck", "aria-label": isEn() ? "Add to trip total" : "Aggiungi al totale", checked: add.exp.has(a.link || a.title) ? "" : null,
-          onchange: ev => { if (ev.target.checked) add.exp.set(a.link || a.title, a.price * T.length); else add.exp.delete(a.link || a.title); refresh(); } }) : null,
-        a.link ? el("a", { href: a.link, target: "_blank", rel: "noopener noreferrer" }, a.title) : a.title,
-        el("span", { class: "act-m" }, [a.price != null ? `${isEn() ? "from" : "da"} ${fmt(a.price, a.currency)}` : "", a.rating ? `★ ${a.rating}` : ""].filter(Boolean).join("  "))));
-      if (acts.length) body.append(el("ul", { class: "acts" }, acts));
-      else body.textContent = tr("Nessuna attività disponibile per questa città.");
-    } catch { body.textContent = tr("Nessuna attività disponibile per questa città."); loaded = false; }
-  });
-  extras.append(body);
+  const extras = null;
   refresh();
+  if (add.expOn) fillActs();
   return el("li", { class: "card" }, hero,
     el("div", { class: "cd-body" },
       chips.length ? el("span", { class: "chips" }, chips.map(c => el("span", { class: "chip" }, c))) : null,
       ...T.map((l, k) => legLine(SLOTS[k], labels[k], l, currency)),
       el("span", { class: "split" }, parts),
       pkg),
-    el("div", { class: "book" }, links, extras));
+    el("div", { class: "book" }, links));
 }
 function fillPane(pane) {
   listEl = null;

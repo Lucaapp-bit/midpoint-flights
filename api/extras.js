@@ -68,6 +68,8 @@ async function photoOf(city) {
     if (!r.ok) return null;
     const j = await r.json();
     if (j.type === "disambiguation" || !j.thumbnail) return null;
+    const oh = (j.originalimage && j.originalimage.height) || 0;
+    if (oh && j.originalimage.width && oh > j.originalimage.width * 1.05) return null; // portrait crops badly
     // Wikimedia only serves standard thumbnail widths, and never larger than the original.
     const ow = (j.originalimage && j.originalimage.width) || 0;
     const w = ow >= 960 ? 960 : ow >= 500 ? 500 : 0;
