@@ -33,13 +33,13 @@ async function weather(lat, lon, from, to) {
   };
 }
 
-async function activities(airport) {
+async function activities(airport, lang) {
   if (!process.env.AMADEUS_API_KEY) return [];
   const base = process.env.AMADEUS_GATEWAY_URL || "https://api.amadeus.com";
   const attempt = async (loc) => {
     const q = new URLSearchParams({ ...loc, maxRecommendations: "4", currency: "EUR" });
     const r = await fetch(`${base}/recommendation/v1/top-activities?${q}`, {
-      headers: { "X-API-Key": process.env.AMADEUS_API_KEY, Accept: "application/json", "Accept-Language": "it" },
+      headers: { "X-API-Key": process.env.AMADEUS_API_KEY, Accept: "application/json", "Accept-Language": lang === "en" ? "en" : "it" },
       signal: AbortSignal.timeout(8000)
     });
     return r.ok ? r.json() : null;
@@ -58,13 +58,13 @@ async function activities(airport) {
 }
 
 module.exports = async (req, res) => {
-  const { code, from, to, only } = req.query || {};
+  const { code, from, to, only, lang } = req.query || {};
   const airport = code ? getAirport(String(code).toUpperCase()) : null;
   if (!airport || !DATE.test(from || "")) return res.status(400).json({ error: "Servono code e from." });
   const end = DATE.test(to || "") ? to : from;
   const [w, a] = await Promise.allSettled([
     only === "activities" ? null : weather(airport.lat, airport.lon, from, end),
-    only === "weather" ? [] : activities(airport)
+    only === "weather" ? [] : activities(airport, lang)
   ]);
   res.setHeader("Cache-Control", "s-maxage=3600, stale-while-revalidate=86400");
   res.status(200).json({

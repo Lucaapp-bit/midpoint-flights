@@ -50,6 +50,12 @@ async function cheapestLeg(origins, destination, opts) {
   return best;
 }
 
+// English names are the raw airport-table values; Italian is the default.
+const english = (list, lang) => lang !== "en" ? list : list.map((r) => {
+  const a = getAirport(r.destination.code);
+  return a ? { ...r, destination: { code: a.code, city: a.city, country: a.country } } : r;
+});
+
 function buildResult(dest, fa, fb) {
   const airport = getAirport(dest);
   const total = fa.price + fb.price;
@@ -116,7 +122,8 @@ module.exports = async (req, res) => {
     maxTotalBudget = null,
     maxArrivalGapMinutes = null,
     maxCandidates = null,
-    limit = 12
+    limit = 12,
+    lang = "it"
   } = body;
 
   // Travelers: `origins` (a list of airport lists, 2 to 4) or the older originA/originB.
@@ -161,7 +168,7 @@ module.exports = async (req, res) => {
       return res.status(200).json({
         count: results.length, provider, real: true, cached: true, widened: !!widened,
         searched: results.length, considered: results.length, partial: false,
-        results: results.slice(0, Number(limit))
+        results: english(results.slice(0, Number(limit)), lang)
       });
     } catch (e) {
       console.error("[meeting-points]", e.message);
@@ -286,6 +293,6 @@ module.exports = async (req, res) => {
     considered,
     partial: (timedOut || !!failure) && !results.length,
     miss,
-    results: top
+    results: english(top, lang)
   });
 };

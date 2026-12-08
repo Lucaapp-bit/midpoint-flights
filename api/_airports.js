@@ -155,8 +155,8 @@ Object.assign(CITY_ALIASES, WORLD.WORLD_CITY_ALIASES);
 Object.assign(COUNTRY_ALIASES, WORLD.WORLD_COUNTRY_ALIASES);
 Object.assign(CITY_IT, WORLD.WORLD_CITY_IT);
 Object.assign(COUNTRY_IT, WORLD.WORLD_COUNTRY_IT);
-const itCity = (c) => CITY_IT[c] || c;
-const itCountry = (c) => COUNTRY_IT[c] || c;
+const itCity = (c, lang) => (lang === "en" ? c : CITY_IT[c] || c);
+const itCountry = (c, lang) => (lang === "en" ? c : COUNTRY_IT[c] || c);
 
 const AIRPORTS = ROWS.map(([code, city, country, lat, lon, hub, name]) => ({
   code, city, country, lat, lon, hub: !!hub, name
@@ -188,8 +188,8 @@ const norm = (s) =>
   String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
 
 // "Milano Malpensa", but just "Istanbul Airport" (no repeated city name)
-const fullName = (a) =>
-  norm(a.name).startsWith(norm(itCity(a.city))) ? a.name : `${itCity(a.city)} ${a.name}`;
+const fullName = (a, lang) =>
+  norm(a.name).startsWith(norm(itCity(a.city, lang))) ? a.name : `${itCity(a.city, lang)} ${a.name}`;
 
 function cityScore(city, country, s) {
   const names = [city, CITY_IT[city], ...(CITY_ALIASES[city] || [])].filter(Boolean).map(norm);
@@ -212,7 +212,7 @@ function airportMatches(a, s) {
 // Returns options: a "city" group (all airports) first when the city has
 // several airports, followed by the individual airports.
 // `text` is what goes into the input field once picked (kept short).
-function searchAirports(q, limit = 12) {
+function searchAirports(q, limit = 12, lang = "it") {
   const s = norm(q);
   if (!s) return [];
   const hits = [];
@@ -236,20 +236,20 @@ function searchAirports(q, limit = 12) {
   const out = [];
   for (const h of hits) {
     const codes = h.list.map((a) => a.code);
-    const cityIt = itCity(h.city);
-    const countryIt = itCountry(h.country);
+    const cityIt = itCity(h.city, lang);
+    const countryIt = itCountry(h.country, lang);
     const airports = h.cityMatch ? h.list : h.matched;
     if (h.list.length > 1) {
       if (h.cityMatch) {
         out.push({
           type: "city", city: cityIt, country: countryIt, codes,
-          label: cityIt, sub: `tutti gli aeroporti: ${codes.join(", ")}`, text: cityIt
+          label: cityIt, sub: `${lang === "en" ? "all airports" : "tutti gli aeroporti"}: ${codes.join(", ")}`, text: cityIt
         });
       }
       for (const a of airports) {
         out.push({
           type: "airport", code: a.code, city: cityIt, country: countryIt, codes: [a.code],
-          label: fullName(a), sub: `${countryIt}, ${a.code}`, text: fullName(a)
+          label: fullName(a, lang), sub: `${countryIt}, ${a.code}`, text: fullName(a, lang)
         });
       }
     } else {
@@ -265,11 +265,11 @@ function searchAirports(q, limit = 12) {
 }
 
 // One entry per city (primary airport coordinates) for the map.
-function listCities() {
+function listCities(lang = "it") {
   return [...byCity.values()].map((list) => {
     const p = list[0];
     return {
-      city: itCity(p.city), country: itCountry(p.country), code: p.code,
+      city: itCity(p.city, lang), country: itCountry(p.country, lang), code: p.code,
       codes: list.map((a) => a.code), lat: p.lat, lon: p.lon
     };
   });

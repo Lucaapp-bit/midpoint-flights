@@ -36,7 +36,11 @@ body{position:relative;isolation:isolate}
 body::before{content:"";position:absolute;left:0;right:0;top:0;height:340px;z-index:-1;background:linear-gradient(180deg,var(--navy) 0%,#123E91 60%,#1B55C9 100%)}
 .top{background:transparent!important;color:#fff;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
 body.scrolled .top{background:rgba(11,42,91,.94)!important;box-shadow:0 1px 0 rgba(255,255,255,.12);-webkit-backdrop-filter:blur(14px)!important;backdrop-filter:blur(14px)!important}
-.top .tag{color:rgba(255,255,255,.72)}
+.top .hr{display:flex;align-items:center;gap:10px}
+.lang{min-height:32px;min-width:40px;padding:0 10px;border:0;border-radius:999px;background:rgba(255,255,255,.18);color:inherit;font:600 .82rem var(--display);cursor:pointer}
+.lang:hover{background:rgba(255,255,255,.3)}
+.lang:focus-visible{outline:2px solid currentColor}
+.tag{color:rgba(255,255,255,.72)}
 .top .mode{background:rgba(255,255,255,.14);color:#fff}
 .top .mode::before{border-color:rgba(255,255,255,.7)}
 .top .mode.live::before{background:#4ADE9B;border-color:#4ADE9B}
@@ -322,19 +326,76 @@ body::before{height:320px}
 <div id="root"></div>
 
 <script type="module">
+// ---------- language: Italian (default for Italian browsers) or English ----------
+const EN = {
+  "Non riesco a contattare il server. Riprova tra un attimo.": "Can't reach the server. Try again in a moment.",
+  "Qualcosa non ha funzionato. Riprova.": "Something went wrong. Try again.",
+  "Servono almeno due partenze e la data.": "Enter at least two departure cities and a date.",
+  "Al massimo quattro viaggiatori.": "Four travelers at most.",
+  "Troppi aeroporti di partenza.": "Too many departure airports.",
+  "Aeroporto di partenza non valido.": "Invalid departure airport.",
+  "Le città di partenza devono essere diverse.": "Departure cities must be different.",
+  "Il servizio dei prezzi non risponde. Riprova tra poco.": "The price service isn't responding. Try again shortly.",
+  "Errore nel calcolo dei prezzi.": "Couldn't calculate prices.",
+  "Diretto": "Nonstop", "Con scalo": "With stops", "durata n.d.": "duration n/a",
+  "Carico…": "Loading…", "Nessuna attività disponibile per questa città.": "No activities available for this city.",
+  "Arrivi insieme": "Arrive together",
+  "la più economica": "cheapest", "la più equa": "fairest", "la più veloce": "fastest",
+  "Ci sono voli, ma sopra il budget: alzalo.": "Flights exist, but over budget: raise it.",
+  "Ci sono voli, ma non arrivano negli orari scelti: allarga la differenza o togli il vincolo.": "Flights exist, but none arrive within your window: widen the gap or remove the limit.",
+  "Senza scali non ci sono voli da entrambe le città: includi gli scali.": "There are no nonstop flights from every city: include stops.",
+  "La ricerca non è arrivata a tutte le città: riprova.": "The search didn't reach every city: try again.",
+  "Nessun volo da entrambe le città verso le destinazioni controllate: prova altre date.": "No flights from every city to the destinations checked: try other dates.",
+  "Più economiche": "Cheapest", "Più eque": "Fairest", "Più veloci": "Fastest", "Ordina": "Sort",
+  "Condividi": "Share", "Link copiato": "Link copied", "Vedi le città": "See cities",
+  "Nessuna città raggiungibile da entrambi in queste date.": "No city reachable from everyone on these dates.",
+  "Mappa del mondo con le città di partenza e i punti d'incontro": "World map with departure cities and meeting points",
+  "Avvicina": "Zoom in", "Vedi il mondo": "See the world",
+  "Tariffe reali": "Live fares", "Prezzi di prova": "Sample prices",
+  "Prezzo finale sul sito di prenotazione.": "Final price on the booking site.", "Prezzi indicativi.": "Indicative prices.", "Tariffe reali da Duffel.": "Live fares from Duffel.",
+  "Duffel è in modalità test: i prezzi non sono reali.": "Duffel is in test mode: prices aren't real.",
+  "Prezzi di prova. Con un fornitore reale collegato diventano tariffe vere.": "Sample prices. They become live fares once a real provider is connected.",
+  "Cerco…": "Searching…", "Trova la data più economica": "Find the cheapest date", "Trova dove vederci": "Find where to meet",
+  "Scegli città di partenza diverse.": "Choose different departure cities.",
+  "La tua città": "Your city", "La sua città": "Their city", "Terza città": "Third city", "Quarta città": "Fourth city",
+  "Aggiungi un viaggiatore": "Add a traveler",
+  "Tipo di date": "Date type", "Date fisse": "Fixed dates", "Date flessibili": "Flexible dates",
+  "Data di andata": "Departure date", "Data di ritorno": "Return date",
+  "Periodo": "Period", "Quando partire": "When to leave", "Prossimo mese": "Next month", "Prossimi 2 mesi": "Next 2 months", "Prossimi 3 mesi": "Next 3 months",
+  "Quanti mesi guardare": "How many months to check", "Partenza": "Departure", "Giovedì": "Thursday", "Venerdì": "Friday", "Sabato": "Saturday",
+  "Giorno di partenza": "Departure day", "Durata": "Length", "2 notti": "2 nights", "3 notti": "3 nights", "4 notti": "4 nights", "7 notti": "7 nights",
+  "Durata del viaggio": "Trip length", "Ritorno": "Return", "Solo andata": "One way",
+  "Nessun limite": "No limit", "Budget massimo totale in euro": "Maximum total budget in euros", "Budget": "Budget",
+  "Meno ore": "Fewer hours", "Più ore": "More hours", "Arrivare insieme": "Arrive together", "Differenza massima": "Maximum gap",
+  "Solo voli diretti": "Nonstop flights only", "MidPoint, dove ci vediamo?": "MidPoint: where do we meet?",
+  "Partite da città diverse? MidPoint trova la città dove incontrarvi spendendo meno in totale.": "Leaving from different cities? MidPoint finds the city where you can meet for the lowest total cost.",
+  "Esperienze": "Things to do", "Hotel": "Hotel", "Auto": "Car",
+  "Tratta": "Leg"
+};
+const L = (() => {
+  try { const q = new URLSearchParams(location.search).get("lang"); if (q === "it" || q === "en") localStorage.setItem("lang", q); } catch {}
+  let v = null; try { v = localStorage.getItem("lang"); } catch {}
+  return v || ((navigator.language || "it").toLowerCase().startsWith("it") ? "it" : "en");
+})();
+const state0 = { lang: L };
+const isEn = () => state0.lang === "en";
+const tr = s => (isEn() && EN[s]) || s;
+const loc = () => (isEn() ? "en-GB" : "it-IT");
+document.documentElement.lang = L;
+if (isEn()) { document.title = tr("MidPoint, dove ci vediamo?"); const m = document.querySelector('meta[name=description]'); if (m) m.content = tr(m.content); }
 // MidPoint: vanilla JS, no build step. Talks to the /api/* functions on Vercel.
 
 const API = {
   async search(q) {
     try {
-      const r = await fetch(`/api/airports?q=${encodeURIComponent(q)}`);
+      const r = await fetch(`/api/airports?q=${encodeURIComponent(q)}&lang=${L}`);
       if (!r.ok) throw new Error();
       return await r.json();
     } catch { return []; }
   },
   async cities() {
     try {
-      const r = await fetch("/api/airports?all=1");
+      const r = await fetch(`/api/airports?all=1&lang=${L}`);
       if (!r.ok) throw new Error();
       return await r.json();
     } catch { return []; }
@@ -345,11 +406,11 @@ const API = {
       r = await fetch("/api/meeting-points", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload)
+        body: JSON.stringify({ ...payload, lang: L })
       });
-    } catch { throw new Error("Non riesco a contattare il server. Riprova tra un attimo."); }
+    } catch { throw new Error(tr("Non riesco a contattare il server. Riprova tra un attimo.")); }
     const d = await r.json().catch(() => ({}));
-    if (!r.ok) throw new Error(d.error || "Qualcosa non ha funzionato. Riprova.");
+    if (!r.ok) throw new Error(tr(d.error || "Qualcosa non ha funzionato. Riprova."));
     return d;
   },
   async provider() {
@@ -365,8 +426,8 @@ const EXAMPLES = [
 
 // ---------- helpers ----------
 const NS = "http://www.w3.org/2000/svg";
-const fmt = (n, c = "EUR") => new Intl.NumberFormat("it-IT", { style: "currency", currency: c, maximumFractionDigits: 0 }).format(n);
-const mins = m => m == null ? "durata n.d." : `${Math.floor(m / 60)}h ${String(m % 60).padStart(2, "0")}m`;
+const fmt = (n, c = "EUR") => new Intl.NumberFormat(loc(), { style: "currency", currency: c, maximumFractionDigits: 0 }).format(n);
+const mins = m => m == null ? tr("durata n.d.") : `${Math.floor(m / 60)}h ${String(m % 60).padStart(2, "0")}m`;
 const el = (tag, attrs = {}, ...kids) => {
   const e = document.createElement(tag);
   for (const [k, v] of Object.entries(attrs)) {
@@ -397,7 +458,8 @@ const slots = () => SLOTS.slice(0, state.n);
 const chosen = () => slots().map(s => state[s]);
 const sameCity = () => { const c = chosen().filter(Boolean).map(o => o.city); return new Set(c).size < c.length; };
 const ready = () => chosen().every(Boolean) && !sameCity();
-const GROUP = ["", "", "due", "tre", "quattro"];
+const GROUP_IT = ["", "", "due", "tre", "quattro"], GROUP_EN = ["", "", "two", "three", "four"];
+const inN = n => isEn() ? `for ${GROUP_EN[n]}` : `in ${GROUP_IT[n]}`;
 const travs = it => it.travelers || [it.travelerA, it.travelerB];
 const cityNames = () => slots().map((s, i) => state[s] && state[s].city || `Partenza ${i + 1}`);
 const sumMin = r => travs(r).reduce((t, l) => t + (l.durationMinutes || 0), 0);
@@ -473,11 +535,11 @@ function legLine(side, name, l, currency) {
     el("span", { class: "leg-line" }),
     el("span", { class: "leg-name" }, name),
     el("span", { class: "leg-price" }, fmt(l.price, currency)),
-    el("span", { class: "leg-info" }, `${l.nonStop ? "Diretto" : "Con scalo"} · ${mins(l.durationMinutes)}`));
+    el("span", { class: "leg-info" }, `${tr(l.nonStop ? "Diretto" : "Con scalo")} · ${mins(l.durationMinutes)}`));
 }
 const SCAN_MAX = 10, SCAN_CITIES = 4;
 const addDays = (base, n) => { const d = new Date(base + "T00:00:00Z"); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
-const fmtDay = d => new Intl.DateTimeFormat("it-IT", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" }).format(new Date(d + "T00:00:00Z"));
+const fmtDay = d => new Intl.DateTimeFormat(loc(), { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" }).format(new Date(d + "T00:00:00Z"));
 // Departure dates (and return dates) of the flexible search: the chosen weekday over the next months.
 const scanDates = () => {
   const out = [], end = addDays(todayISO(), 30 * Number(state.flexMonths));
@@ -487,11 +549,11 @@ const scanDates = () => {
   return out;
 };
 const syncMinutes = () => { const h = parseFloat(String(state.syncHours).replace(",", ".")); return Math.round((h > 0 ? h : 2) * 60); };
-const gapText = m => m <= 10 ? "alla stessa ora" : m < 60 ? `a ${m} minuti l'uno dall'altro` : `a ${Math.floor(m / 60)}h ${String(m % 60).padStart(2, "0")}m l'uno dall'altro`;
+const gapText = m => isEn() ? (m <= 10 ? "at the same time" : m < 60 ? `${m} minutes apart` : `${Math.floor(m / 60)}h ${String(m % 60).padStart(2, "0")}m apart`) : m <= 10 ? "alla stessa ora" : m < 60 ? `a ${m} minuti l'uno dall'altro` : `a ${Math.floor(m / 60)}h ${String(m % 60).padStart(2, "0")}m l'uno dall'altro`;
 function syncLine(it) {
   if (it.arrivalGapMinutes == null) return null;
-  const parts = [`Arrivate ${gapText(it.arrivalGapMinutes)}`];
-  if (it.returnGapMinutes != null) parts.push(`ripartite ${gapText(it.returnGapMinutes)}`);
+  const parts = [`${isEn() ? "Arrive" : "Arrivate"} ${gapText(it.arrivalGapMinutes)}`];
+  if (it.returnGapMinutes != null) parts.push(`${isEn() ? "leave" : "ripartite"} ${gapText(it.returnGapMinutes)}`);
   return el("span", { class: "gap sync" }, parts.join(", "), ".");
 }
 // ---------- weather tile: colour = how warm it is ----------
@@ -523,61 +585,61 @@ function paintTile(tile, w) {
     el("span", { class: "wt-max" }, `${w.max}°`),
     el("span", { class: "wt-min" }, `min ${w.min}°`),
     drops,
-    el("span", { class: "sr" }, `${w.typical ? "Di solito" : "Previsto"} ${w.min} - ${w.max} gradi, pioggia ${w.rainyDays} giorni su ${w.days}`));
-  tile.title = `${w.typical ? "Clima tipico di quei giorni" : "Previsioni"}: ${w.min}°–${w.max}°C, pioggia ${w.rainyDays} giorni su ${w.days}`;
+    el("span", { class: "sr" }, isEn() ? `${w.typical ? "Typically" : "Forecast"} ${w.min} to ${w.max} degrees, rain ${w.rainyDays} of ${w.days} days` : `${w.typical ? "Di solito" : "Previsto"} ${w.min} - ${w.max} gradi, pioggia ${w.rainyDays} giorni su ${w.days}`));
+  tile.title = isEn() ? `${w.typical ? "Typical weather for those days" : "Forecast"}: ${w.min}°–${w.max}°C, rain ${w.rainyDays} of ${w.days} days` : `${w.typical ? "Clima tipico di quei giorni" : "Previsioni"}: ${w.min}°–${w.max}°C, pioggia ${w.rainyDays} giorni su ${w.days}`;
 }
 function row(it, i, labels) {
   const { destination: d, total, currency } = it;
   const T = travs(it);
   const parts = T.map((l, k) => { const e = el("i", { class: "s" + SLOTS[k] }); e.style.width = (l.price / total) * 100 + "%"; return e; });
-  const dShort = x => x ? new Date(x + "T00:00:00Z").toLocaleDateString("it-IT", { day: "numeric", month: "short", timeZone: "UTC" }) : "";
+  const dShort = x => x ? new Date(x + "T00:00:00Z").toLocaleDateString(loc(), { day: "numeric", month: "short", timeZone: "UTC" }) : "";
   const span = state.depart ? `${dShort(state.depart)}${state.roundTrip && state.ret ? ` – ${dShort(state.ret)}` : ""}` : "";
   const tile = el("span", { class: "wtile none", "data-code": d.code }, el("span", { class: "wt-code" }, d.code));
   if (state.depart) wxFetch(d.code, state.depart, (state.roundTrip && state.ret) || state.depart).then(w => paintTile(tile, w));
   // Booking links sit outside the row button (links can't nest in buttons).
   const links = T.map((l, k) => [labels[k], l]).map(([name, l]) => l.link
     ? el("a", { class: "cta", href: l.link, target: "_blank", rel: "noopener noreferrer" }, icon("plane"),
-        `Volo da ${name}`, el("span", { class: "sr" }, `${l.airline ? ` con ${l.airline}` : ""}, prenota (si apre in una nuova scheda)`))
-    : (l.airline ? el("span", {}, `Volo da ${name}: cerca ${l.airline} sul suo sito`) : null));
-  const bk = new URLSearchParams({ ss: `${d.city}, ${d.country}`, group_adults: String(T.length), no_rooms: "1", lang: "it" });
+        isEn() ? `Flight from ${name}` : `Volo da ${name}`, el("span", { class: "sr" }, isEn() ? `${l.airline ? ` with ${l.airline}` : ""}, book (opens in a new tab)` : `${l.airline ? ` con ${l.airline}` : ""}, prenota (si apre in una nuova scheda)`))
+    : (l.airline ? el("span", {}, isEn() ? `Flight from ${name}: search ${l.airline} on its site` : `Volo da ${name}: cerca ${l.airline} sul suo sito`) : null));
+  const bk = new URLSearchParams({ ss: `${d.city}, ${d.country}`, group_adults: String(T.length), no_rooms: "1", lang: isEn() ? "en-gb" : "it" });
   if (state.depart) { bk.set("checkin", state.depart); bk.set("checkout", (state.roundTrip && state.ret) || addDays(state.depart, 2)); }
   links.push(el("a", { class: "cta", href: `https://www.booking.com/searchresults.html?${bk}`, target: "_blank", rel: "noopener noreferrer" },
-    icon("bed"), "Hotel", el("span", { class: "sr" }, " su Booking.com (si apre in una nuova scheda)")));
+    icon("bed"), "Hotel", el("span", { class: "sr" }, isEn() ? " on Booking.com (opens in a new tab)" : " su Booking.com (si apre in una nuova scheda)")));
   links.push(el("a", { class: "cta", href: "https://www.hertz.com/rentacar/reservation/", target: "_blank", rel: "noopener noreferrer" },
-    icon("car"), "Auto", el("span", { class: "sr" }, " su Hertz (si apre in una nuova scheda)")));
-  const extras = el("details", { class: "extras" }, el("summary", { class: "cta" }, icon("compass"), "Esperienze"));
+    icon("car"), tr("Auto"), el("span", { class: "sr" }, isEn() ? " on Hertz (opens in a new tab)" : " su Hertz (si apre in una nuova scheda)")));
+  const extras = el("details", { class: "extras" }, el("summary", { class: "cta" }, icon("compass"), tr("Esperienze")));
   const body = el("div", { class: "extras-body" });
   let loaded = false;
   extras.addEventListener("toggle", async () => {
     if (!extras.open || loaded) return;
     loaded = true;
-    body.textContent = "Carico…";
+    body.textContent = tr("Carico…");
     try {
-      const q = new URLSearchParams({ code: d.code, from: state.depart || "", to: (state.roundTrip && state.ret) || state.depart || "", only: "activities" });
+      const q = new URLSearchParams({ code: d.code, from: state.depart || "", to: (state.roundTrip && state.ret) || state.depart || "", only: "activities", lang: L });
       const x = await (await fetch(`/api/extras?${q}`)).json();
       body.textContent = "";
       const acts = (x.activities || []).map(a => el("li", {},
         a.link ? el("a", { href: a.link, target: "_blank", rel: "noopener noreferrer" }, a.title) : a.title,
-        el("span", { class: "act-m" }, [a.price != null ? `da ${fmt(a.price, a.currency)}` : "", a.rating ? `★ ${a.rating}` : ""].filter(Boolean).join("  "))));
+        el("span", { class: "act-m" }, [a.price != null ? `${isEn() ? "from" : "da"} ${fmt(a.price, a.currency)}` : "", a.rating ? `★ ${a.rating}` : ""].filter(Boolean).join("  "))));
       if (acts.length) body.append(el("ul", { class: "acts" }, acts));
-      else body.textContent = "Nessuna attività disponibile per questa città.";
-    } catch { body.textContent = "Nessuna attività disponibile per questa città."; loaded = false; }
+      else body.textContent = tr("Nessuna attività disponibile per questa città.");
+    } catch { body.textContent = tr("Nessuna attività disponibile per questa città."); loaded = false; }
   });
   extras.append(body);
-  const chips = state.sync && it.arrivalGapMinutes != null ? [it.arrivalGapMinutes <= 10 ? "Arrivi insieme" : `Arrivi a ${it.arrivalGapMinutes} min`] : [];
+  const chips = state.sync && it.arrivalGapMinutes != null ? [it.arrivalGapMinutes <= 10 ? tr("Arrivi insieme") : (isEn() ? `Arrive ${it.arrivalGapMinutes} min apart` : `Arrivi a ${it.arrivalGapMinutes} min`)] : [];
   return el("li", { class: "card" }, el("button", {
     type: "button", class: "row rowx", "aria-pressed": String(i === state.sel), onclick: () => select(i)
   },
     tile,
     el("span", { class: "rmain" },
       el("span", { class: "row-place" },
-        el("span", { class: "row-city" }, d.city), i === 0 ? el("span", { class: "best" }, { price: "la più economica", fair: "la più equa", fast: "la più veloce" }[state.sortBy]) : null,
+        el("span", { class: "row-city" }, d.city), i === 0 ? el("span", { class: "best" }, tr({ price: "la più economica", fair: "la più equa", fast: "la più veloce" }[state.sortBy])) : null,
         el("span", { class: "row-country" }, d.country)),
       el("span", { class: "chips" }, chips.map(c => el("span", { class: "chip" }, c))),
       ...T.map((l, k) => legLine(SLOTS[k], labels[k], l, currency))),
     el("span", { class: "rprice" },
       el("span", { class: "row-total" }, fmt(total, currency)),
-      el("span", { class: "row-sub" }, `in ${GROUP[T.length]}`),
+      el("span", { class: "row-sub" }, inN(T.length)),
       el("span", { class: "split" }, parts),
       null)),
     el("div", { class: "book" }, links, extras));
@@ -591,26 +653,26 @@ function fillPane(pane) {
   const res = state.data.results;
   if (!res.length) {
     const m = state.data.miss || {};
-    const why = m.overBudget ? "Ci sono voli, ma sopra il budget: alzalo."
-      : m.noSync ? "Ci sono voli, ma non arrivano negli orari scelti: allarga la differenza o togli il vincolo."
-      : state.nonStop ? "Senza scali non ci sono voli da entrambe le città: includi gli scali."
-      : state.data.partial ? "La ricerca non è arrivata a tutte le città: riprova."
-      : "Nessun volo da entrambe le città verso le destinazioni controllate: prova altre date.";
+    const why = m.overBudget ? tr("Ci sono voli, ma sopra il budget: alzalo.")
+      : m.noSync ? tr("Ci sono voli, ma non arrivano negli orari scelti: allarga la differenza o togli il vincolo.")
+      : state.nonStop ? tr("Senza scali non ci sono voli da entrambe le città: includi gli scali.")
+      : state.data.partial ? tr("La ricerca non è arrivata a tutte le città: riprova.")
+      : tr("Nessun volo da entrambe le città verso le destinazioni controllate: prova altre date.");
     pane.append(el("p", { class: "hint-box" }, why));
     return;
   }
   const labels = cityNames();
-  const SORTS = [["price", "Più economiche"], ["fair", "Più eque"], ["fast", "Più veloci"]];
+  const SORTS = [["price", tr("Più economiche")], ["fair", tr("Più eque")], ["fast", tr("Più veloci")]];
   const key = { price: r => r.total, fair: r => r.priceDiff * 1000 + r.total, fast: sumMin };
   const sortBar = el("div", { class: "tools" },
-    el("div", { class: "pills", role: "group", "aria-label": "Ordina" }, SORTS.map(([k, label]) => el("button", {
+    el("div", { class: "pills", role: "group", "aria-label": tr("Ordina") }, SORTS.map(([k, label]) => el("button", {
       type: "button", class: "pill", "aria-pressed": String(state.sortBy === k),
       onclick: () => { state.sortBy = k; state.data.results.sort((x, y) => key[k](x) - key[k](y)); state.sel = 0; repaintPane(); paintMap({ anim: true }); }
     }, label))),
     el("button", { type: "button", class: "share", onclick: async e => {
       const b = e.currentTarget, url = shareUrl();
-      try { if (navigator.share) await navigator.share({ title: "MidPoint", url }); else { await navigator.clipboard.writeText(url); b.textContent = "Link copiato"; setTimeout(() => { b.textContent = "Condividi"; }, 2000); } } catch {}
-    } }, "Condividi"));
+      try { if (navigator.share) await navigator.share({ title: "MidPoint", url }); else { await navigator.clipboard.writeText(url); b.textContent = tr("Link copiato"); setTimeout(() => { b.textContent = tr("Condividi"); }, 2000); } } catch {}
+    } }, tr("Condividi")));
   pane.append(sortBar);
   const list = el("ol", { class: "list cards" });
   res.forEach((it, i) => list.append(row(it, i, labels)));
@@ -623,20 +685,21 @@ function scanRow(x, i, labels) {
   return el("li", {}, el("button", { type: "button", class: "row", "aria-pressed": "false", onclick: () => openScan(x) },
     el("span", { class: "row-head" },
       el("span", { class: "row-place" },
-        el("span", { class: "row-city" }, `${fmtDay(x.depart)} → ${fmtDay(x.ret)}`), i === 0 ? el("span", { class: "best" }, { price: "la più economica", fair: "la più equa", fast: "la più veloce" }[state.sortBy]) : null,
+        el("span", { class: "row-city" }, `${fmtDay(x.depart)} → ${fmtDay(x.ret)}`), i === 0 ? el("span", { class: "best" }, tr({ price: "la più economica", fair: "la più equa", fast: "la più veloce" }[state.sortBy])) : null,
         el("span", { class: "row-country" }, `${d.city}, ${d.country}`)),
-      el("span", { class: "row-price" }, el("span", { class: "row-total" }, fmt(b.total, b.currency)), el("span", { class: "row-sub" }, `in ${GROUP[travs(b).length]}`))),
+      el("span", { class: "row-price" }, el("span", { class: "row-total" }, fmt(b.total, b.currency)), el("span", { class: "row-sub" }, inN(travs(b).length)))),
     ...travs(b).map((l, k) => legLine(SLOTS[k], labels[k], l, b.currency)),
     syncLine(b),
-    el("span", { class: "gap" }, "Vedi le città")));
+    el("span", { class: "gap" }, tr("Vedi le città"))));
 }
 function fillScan(pane) {
   const sc = state.scan;
   const labels = cityNames();
   const settled = sc.items.filter(x => x.state === "ok" || x.state === "none" || x.state === "err");
   pane.append(el("p", { class: "pane-h" },
-    sc.running ? `Controllo le date: ${settled.length} su ${sc.items.length}…` : `Ho confrontato ${sc.items.length} date. Le più economiche per ${state.n === 2 ? "voi due" : "il gruppo"}:`,
-    el("small", {}, `Per ogni data guardo le ${SCAN_CITIES} città più adatte. Prezzi per persona, andata e ritorno.`),
+    sc.running ? (isEn() ? `Checking dates: ${settled.length} of ${sc.items.length}…` : `Controllo le date: ${settled.length} su ${sc.items.length}…`)
+      : isEn() ? `Compared ${sc.items.length} dates. Cheapest for ${state.n === 2 ? "the two of you" : "the group"}:` : `Ho confrontato ${sc.items.length} date. Le più economiche per ${state.n === 2 ? "voi due" : "il gruppo"}:`,
+    el("small", {}, isEn() ? `For each date I check the ${SCAN_CITIES} best-placed cities. Prices per person, round trip.` : `Per ogni data guardo le ${SCAN_CITIES} città più adatte. Prezzi per persona, andata e ritorno.`),
     sc.running ? el("div", { class: "bar", role: "progressbar", "aria-valuemin": "0", "aria-valuemax": String(sc.items.length), "aria-valuenow": String(settled.length) },
       el("i", { style: `width:${Math.round(100 * settled.length / sc.items.length)}%` })) : null));
   if (sc.error) pane.append(el("p", { class: "err", role: "alert" }, sc.error));
@@ -646,8 +709,8 @@ function fillScan(pane) {
   pane.append(list);
   const miss = sc.items.filter(x => x.state === "none" || x.state === "err");
   if (!sc.running && miss.length) pane.append(el("p", { class: "hint-box" },
-    `Nessun risultato per: ${miss.map(x => fmtDay(x.depart)).join(", ")}.${state.sync ? " Prova a togliere il vincolo sugli orari di arrivo." : ""}`));
-  if (!sc.running && !sc.items.some(x => x.best) && !sc.error) pane.append(el("p", { class: "hint-box" }, "Nessuna città raggiungibile da entrambi in queste date."));
+    isEn() ? `No results for: ${miss.map(x => fmtDay(x.depart)).join(", ")}.${state.sync ? " Try removing the arrival-time limit." : ""}` : `Nessun risultato per: ${miss.map(x => fmtDay(x.depart)).join(", ")}.${state.sync ? " Prova a togliere il vincolo sugli orari di arrivo." : ""}`));
+  if (!sc.running && !sc.items.some(x => x.best) && !sc.error) pane.append(el("p", { class: "hint-box" }, tr("Nessuna città raggiungibile da entrambi in queste date.")));
 }
 let paneEl = null, scanSeq = 0;
 const repaintPane = () => { if (paneEl && paneEl.isConnected) { paneEl.innerHTML = ""; fillPane(paneEl); } };
@@ -692,7 +755,7 @@ function ensureMap() {
   if (mapSvg) return;
   mapSvg = document.createElementNS(NS, "svg");
   mapSvg.setAttribute("role", "img");
-  mapSvg.setAttribute("aria-label", "Mappa del mondo con le città di partenza e i punti d'incontro");
+  mapSvg.setAttribute("aria-label", tr("Mappa del mondo con le città di partenza e i punti d'incontro"));
   mapSvg.setAttribute("viewBox", `${curView.x} ${curView.y} ${curView.w} ${curView.h}`);
   landG = document.createElementNS(NS, "g");
   dynG = document.createElementNS(NS, "g");
@@ -844,7 +907,7 @@ function paintZoomBtn() {
   if (!zoomBtn) return;
   const { O, dests } = content();
   zoomBtn.hidden = ![...O, ...dests].some(Boolean);
-  zoomBtn.textContent = state.mapMode === "world" ? "Avvicina" : "Vedi il mondo";
+  zoomBtn.textContent = state.mapMode === "world" ? tr("Avvicina") : tr("Vedi il mondo");
 }
 
 function paintCaption() {
@@ -852,15 +915,15 @@ function paintCaption() {
   const { results } = content();
   const selIdx = results.length ? Math.min(state.sel, results.length - 1) : -1;
   let cap;
-  const names = chosen().filter(Boolean).map(o => o.city), list = names.length > 1 ? `${names.slice(0, -1).join(", ")} e ${names[names.length - 1]}` : names[0];
+  const names = chosen().filter(Boolean).map(o => o.city), list = names.length > 1 ? `${names.slice(0, -1).join(", ")} ${isEn() ? "and" : "e"} ${names[names.length - 1]}` : names[0];
   if (selIdx >= 0 && ready()) {
     const r = results[selIdx];
-    cap = `<strong>${esc(r.destination.city)}</strong> · ${esc(fmt(r.total, r.currency))} in ${GROUP[travs(r).length]}`;
+    cap = `<strong>${esc(r.destination.city)}</strong> · ${esc(fmt(r.total, r.currency))} ${inN(travs(r).length)}`;
   } else if (ready()) {
-    cap = state.scan ? `${esc(list)}. Tocca una data per vedere sulla mappa le città dove spendete meno.`
-      : `${esc(list)}. Premi “${state.flexOn ? "Trova la data più economica" : "Trova dove vederci"}” per cercare ${state.flexOn ? "il periodo" : "la città"} dove spendete meno.`;
+    cap = state.scan ? (isEn() ? `${esc(list)}. Tap a date to see on the map where you spend least.` : `${esc(list)}. Tocca una data per vedere sulla mappa le città dove spendete meno.`)
+      : isEn() ? `${esc(list)}. Press “${tr(state.flexOn ? "Trova la data più economica" : "Trova dove vederci")}” to find the ${state.flexOn ? "period" : "city"} where you spend least.` : `${esc(list)}. Premi “${state.flexOn ? "Trova la data più economica" : "Trova dove vederci"}” per cercare ${state.flexOn ? "il periodo" : "la città"} dove spendete meno.`;
   } else if (names.length) {
-    cap = `${esc(list)} ${names.length > 1 ? "sono" : "è"} sulla mappa. Ora scegli ${state.n - names.length > 1 ? "le altre città" : "l'altra città"}.`;
+    cap = isEn() ? `${esc(list)} ${names.length > 1 ? "are" : "is"} on the map. Now choose ${state.n - names.length > 1 ? "the other cities" : "the other city"}.` : `${esc(list)} ${names.length > 1 ? "sono" : "è"} sulla mappa. Ora scegli ${state.n - names.length > 1 ? "le altre città" : "l'altra città"}.`;
   } else {
     cap = "";
   }
@@ -874,8 +937,8 @@ function paintProvider() {
   const sr = document.getElementById("syncrow"), hr = document.getElementById("hrsrow");
   if (sr) sr.hidden = !amadeus;
   if (hr) hr.hidden = !(amadeus && state.sync);
-  if (b) { b.hidden = !state.provider; b.classList.toggle("live", isLive()); b.textContent = isLive() ? "Tariffe reali" : "Prezzi di prova"; }
-  if (f) f.textContent = isLive() ? (state.provider === "amadeus" ? "Prezzo finale sul sito di prenotazione." : state.provider === "travelpayouts" ? "Prezzi indicativi." : "Tariffe reali da Duffel.") : (state.testMode ? "Duffel è in modalità test: i prezzi non sono reali." : "Prezzi di prova. Con un fornitore reale collegato diventano tariffe vere.");
+  if (b) { b.hidden = !state.provider; b.classList.toggle("live", isLive()); b.textContent = tr(isLive() ? "Tariffe reali" : "Prezzi di prova"); }
+  if (f) f.textContent = tr(isLive() ? (state.provider === "amadeus" ? "Prezzo finale sul sito di prenotazione." : state.provider === "travelpayouts" ? "Prezzi indicativi." : "Tariffe reali da Duffel.") : (state.testMode ? "Duffel è in modalità test: i prezzi non sono reali." : "Prezzi di prova. Con un fornitore reale collegato diventano tariffe vere."));
 }
 
 // ---------- page ----------
@@ -905,10 +968,12 @@ function App(animate) {
   wrap.append(el("header", { class: "top" },
     el("div", { class: "brand-line" },
       el("a", { class: "brand", href: "/", "aria-label": "MidPoint" }, logoMark(), el("span", { class: "wm" }, "midpoint"))),
-    el("span", { id: "prov", class: "mode" })));
+    el("span", { class: "hr" }, el("span", { id: "prov", class: "mode" }),
+      el("button", { type: "button", class: "lang", "aria-label": isEn() ? "Cambia lingua in italiano" : "Switch language to English",
+        onclick: () => { state0.lang = isEn() ? "it" : "en"; try { localStorage.setItem("lang", state0.lang); } catch {} location.reload(); } }, isEn() ? "IT" : "EN"))));
 
-  const go = el("button", { class: "go", type: "submit" }, state.loading ? "Cerco…" : state.flexOn ? "Trova la data più economica" : "Trova dove vederci");
-  const warn = el("p", { class: "warn", role: "alert" }, "Scegli città di partenza diverse.");
+  const go = el("button", { class: "go", type: "submit" }, tr(state.loading ? "Cerco…" : state.flexOn ? "Trova la data più economica" : "Trova dove vederci"));
+  const warn = el("p", { class: "warn", role: "alert" }, tr("Scegli città di partenza diverse."));
   const refreshGo = () => {
     const ok = ready() && state.depart;
     go.disabled = !(ok && !state.loading);
@@ -916,19 +981,19 @@ function App(animate) {
   };
   const onCity = kind => { refreshGo(); paintMap(kind === "type" ? { keep: true } : { anim: true }); };
 
-  const title = el("h1", { class: "sr" }, "MidPoint, dove ci vediamo?");
+  const title = el("h1", { class: "sr" }, tr("MidPoint, dove ci vediamo?"));
   const cityRow = (side, ph, label) => el("div", { class: "opt cty" }, el("i", { class: `dot ${side}`, "aria-hidden": "true" }), cityInput(side, ph, label, onCity));
-  const PH = { a: "La tua città", b: "La sua città", c: "Terza città", d: "Quarta città" };
+  const PH = { a: tr("La tua città"), b: tr("La sua città"), c: tr("Terza città"), d: tr("Quarta città") };
   const reset = () => { scanSeq++; runSeq++; state.scan = null; state.data = null; state.error = ""; state.loading = false; state.sel = 0; };
   const cities = el("div", { class: "cities" }, slots().map((s, i) => {
-    const r = cityRow(s, PH[s], `Città di partenza ${i + 1}`);
-    if (i >= 2) r.append(el("button", { type: "button", class: "rm", "aria-label": `Togli ${PH[s].toLowerCase()}`,
+    const r = cityRow(s, PH[s], isEn() ? `Departure city ${i + 1}` : `Città di partenza ${i + 1}`);
+    if (i >= 2) r.append(el("button", { type: "button", class: "rm", "aria-label": isEn() ? `Remove ${PH[s].toLowerCase()}` : `Togli ${PH[s].toLowerCase()}`,
       onclick: () => { state[s] = null; state["text" + s.toUpperCase()] = ""; state.n--; reset(); App(); } }, "×"));
     return r;
   }));
   if (state.n < 4) cities.append(el("button", { type: "button", class: "addtrav",
     onclick: () => { state.n++; reset(); App(); const ins = document.querySelectorAll(".cty input"); ins[ins.length - 1].focus(); } },
-    el("span", { "aria-hidden": "true" }, "+"), "Aggiungi un viaggiatore"));
+    el("span", { "aria-hidden": "true" }, "+"), tr("Aggiungi un viaggiatore")));
 
   // Rebuilds the page after a change that alters which options are shown, keeping keyboard focus.
   const rerender = focusId => { App(); const e = focusId && document.getElementById(focusId); if (e) e.focus(); };
@@ -944,14 +1009,14 @@ function App(animate) {
     s.value = value; s.addEventListener("change", e => onch(e.target.value)); return s;
   };
 
-  const seg = el("div", { class: "seg", role: "group", "aria-label": "Tipo di date" },
+  const seg = el("div", { class: "seg", role: "group", "aria-label": tr("Tipo di date") },
     el("button", { type: "button", id: "seg-fixed", "aria-pressed": String(!state.flexOn),
-      onclick: () => { if (state.flexOn) { state.flexOn = false; rerender("seg-fixed"); } } }, "Date fisse"),
+      onclick: () => { if (state.flexOn) { state.flexOn = false; rerender("seg-fixed"); } } }, tr("Date fisse")),
     el("button", { type: "button", id: "seg-flex", "aria-pressed": String(state.flexOn),
-      onclick: () => { if (!state.flexOn) { state.flexOn = true; state.roundTrip = true; rerender("seg-flex"); } } }, "Date flessibili"));
+      onclick: () => { if (!state.flexOn) { state.flexOn = true; state.roundTrip = true; rerender("seg-flex"); } } }, tr("Date flessibili")));
 
-  const dDep = el("input", { type: "date", class: "pill", value: state.depart, min: todayISO(), "aria-label": "Data di andata" });
-  const dRet = el("input", { type: "date", class: "pill", value: state.ret, min: state.depart, "aria-label": "Data di ritorno" });
+  const dDep = el("input", { type: "date", class: "pill", value: state.depart, min: todayISO(), "aria-label": tr("Data di andata") });
+  const dRet = el("input", { type: "date", class: "pill", value: state.ret, min: state.depart, "aria-label": tr("Data di ritorno") });
   dDep.addEventListener("change", e => {
     state.depart = e.target.value; dRet.min = state.depart;
     if (state.ret < state.depart) { state.ret = state.depart; dRet.value = state.ret; }
@@ -959,37 +1024,37 @@ function App(animate) {
   });
   dRet.addEventListener("change", e => { state.ret = e.target.value; });
   const dateRows = state.flexOn ? [
-    optRow("Periodo", "Quando partire", sel(state.flexMonths, [["1", "Prossimo mese"], ["2", "Prossimi 2 mesi"], ["3", "Prossimi 3 mesi"]], v => { state.flexMonths = v; }, "Quanti mesi guardare")),
-    optRow("Partenza", null, sel(state.flexDow, [["4", "Giovedì"], ["5", "Venerdì"], ["6", "Sabato"]], v => { state.flexDow = v; }, "Giorno di partenza")),
-    optRow("Durata", null, sel(state.flexNights, [["2", "2 notti"], ["3", "3 notti"], ["4", "4 notti"], ["7", "7 notti"]], v => { state.flexNights = v; }, "Durata del viaggio"))
+    optRow(tr("Periodo"), tr("Quando partire"), sel(state.flexMonths, [["1", tr("Prossimo mese")], ["2", tr("Prossimi 2 mesi")], ["3", tr("Prossimi 3 mesi")]], v => { state.flexMonths = v; }, tr("Quanti mesi guardare"))),
+    optRow(tr("Partenza"), null, sel(state.flexDow, [["4", tr("Giovedì")], ["5", tr("Venerdì")], ["6", tr("Sabato")]], v => { state.flexDow = v; }, tr("Giorno di partenza"))),
+    optRow(tr("Durata"), null, sel(state.flexNights, [["2", tr("2 notti")], ["3", tr("3 notti")], ["4", tr("4 notti")], ["7", tr("7 notti")]], v => { state.flexNights = v; }, tr("Durata del viaggio")))
   ] : [
-    optRow("Partenza", null, dDep),
-    optRow("Ritorno", state.roundTrip ? null : "Solo andata", state.roundTrip ? dRet : null,
-      switchEl("sw-rt", "Ritorno", state.roundTrip, v => { state.roundTrip = v; rerender("sw-rt"); }))
+    optRow(tr("Partenza"), null, dDep),
+    optRow(tr("Ritorno"), state.roundTrip ? null : tr("Solo andata"), state.roundTrip ? dRet : null,
+      switchEl("sw-rt", tr("Ritorno"), state.roundTrip, v => { state.roundTrip = v; rerender("sw-rt"); }))
   ];
 
-  const bud = el("input", { type: "number", class: "pill", inputmode: "numeric", min: "0", placeholder: "Nessun limite", value: state.budget, "aria-label": "Budget massimo totale in euro" });
+  const bud = el("input", { type: "number", class: "pill", inputmode: "numeric", min: "0", placeholder: tr("Nessun limite"), value: state.budget, "aria-label": tr("Budget massimo totale in euro") });
   bud.addEventListener("input", e => { state.budget = e.target.value; });
 
-  const hrsOut = el("output", {}), hMinus = el("button", { type: "button", "aria-label": "Meno ore" }, "−"), hPlus = el("button", { type: "button", "aria-label": "Più ore" }, "+");
+  const hrsOut = el("output", {}), hMinus = el("button", { type: "button", "aria-label": tr("Meno ore") }, "−"), hPlus = el("button", { type: "button", "aria-label": tr("Più ore") }, "+");
   const hours = () => parseFloat(String(state.syncHours).replace(",", ".")) || 2;
   const paintHrs = () => {
     const h = hours();
-    hrsOut.textContent = h === 1 ? "1 ora" : `${String(h).replace(".", ",")} ore`;
+    hrsOut.textContent = isEn() ? (h === 1 ? "1 hour" : `${h} hours`) : (h === 1 ? "1 ora" : `${String(h).replace(".", ",")} ore`);
     hMinus.disabled = h <= 0.5; hPlus.disabled = h >= 12;
   };
   const stepHrs = d => { state.syncHours = String(Math.min(12, Math.max(0.5, hours() + d))); paintHrs(); };
   hMinus.addEventListener("click", () => stepHrs(-0.5)); hPlus.addEventListener("click", () => stepHrs(0.5));
   paintHrs();
-  const syncRow = optRow("Arrivare insieme", null,
-    switchEl("sw-sync", "Arrivare insieme", state.sync, v => { state.sync = v; paintProvider(); }));
+  const syncRow = optRow(tr("Arrivare insieme"), null,
+    switchEl("sw-sync", tr("Arrivare insieme"), state.sync, v => { state.sync = v; paintProvider(); }));
   syncRow.id = "syncrow";
-  const hrsRow = optRow("Differenza massima", null, el("span", { class: "stepper" }, hMinus, hrsOut, hPlus));
+  const hrsRow = optRow(tr("Differenza massima"), null, el("span", { class: "stepper" }, hMinus, hrsOut, hPlus));
   hrsRow.id = "hrsrow";
 
   const panel = el("div", { class: "panel" }, cities, seg, dateRows,
-    optRow("Budget", null, el("span", { class: "money" }, bud, el("span", { "aria-hidden": "true" }, "€"))),
-    optRow("Solo voli diretti", null, switchEl("sw-ns", "Solo voli diretti", state.nonStop, v => { state.nonStop = v; })),
+    optRow(tr("Budget"), null, el("span", { class: "money" }, bud, el("span", { "aria-hidden": "true" }, "€"))),
+    optRow(tr("Solo voli diretti"), null, switchEl("sw-ns", tr("Solo voli diretti"), state.nonStop, v => { state.nonStop = v; })),
     syncRow, hrsRow);
 
   // map + results
