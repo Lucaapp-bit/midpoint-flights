@@ -1,23 +1,16 @@
 // Kiwi.com flight search through its public MCP server (no key): adds low-cost
 // carriers (Ryanair, Wizz Air, Pegasus, easyJet...). Never throws; disable with KIWI_MCP=0.
-const { listCities } = require("./_airports.js");
+const { getAirport } = require("./_airports.js");
 
 const URL_MCP = "https://mcp.kiwi.com";
-const MAX_ORIGINS = 2;
 const TIMEOUT_MS = 25000;
 
 const enabled = () => process.env.KIWI_MCP !== "0";
 
-let cityCodes = null;
-const firstAirport = (code) => {
-  if (!cityCodes) {
-    cityCodes = new Map();
-    for (const c of listCities()) for (const k of c.codes) cityCodes.set(k, c.codes);
-  }
-  return (cityCodes.get(code) || [code])[0];
-};
+// Kiwi resolves a city name to all its airports (IST + SAW), so one call per traveler is enough.
+const cityOf = (code) => (getAirport(code) || {}).city || code;
 
-let session = null; // { id, at }
+let session = null; // { p: Promise<string>, at }
 let rid = 1;
 
 async function rpc(body, sid, ms) {
@@ -32,14 +25,18 @@ async function rpc(body, sid, ms) {
   return { msg, sid: r.headers.get("mcp-session-id") || sid };
 }
 
-async function getSession(ms) {
-  if (session && Date.now() - session.at < 4 * 60000) return session.id;
-  const init = await rpc({ jsonrpc: "2.0", id: rid++, method: "initialize",
-    params: { protocolVersion: "2025-03-26", capabilities: {}, clientInfo: { name: "midpoint-flights", version: "1" } } }, null, ms);
-  const id = init.sid || "";
-  try { await rpc({ jsonrpc: "2.0", method: "notifications/initialized" }, id, ms); } catch {}
-  session = { id, at: Date.now() };
-  return id;
+function getSession(ms) {
+  if (session && Date.now() - session.at < 4 * 60000) return session.p;
+  const p = (async () => {
+    const init = await rpc({ jsonrpc: "2.0", id: rid++, method: "initialize",
+      params: { protocolVersion: "2025-03-26", capabilities: {}, clientInfo: { name: "midpoint-flights", version: "1" } } }, null, ms);
+    const id = init.sid || "";
+    try { await rpc({ jsonrpc: "2.0", method: "notifications/initialized" }, id, ms); } catch {}
+    return id;
+  })();
+  session = { p, at: Date.now() };
+  p.catch(() => { if (session && session.p === p) session = null; });
+  return p;
 }
 
 async function search(args, deadline) {
@@ -81,9 +78,9 @@ function toLeg(it, returnDate) {
 
 async function kiwiLeg({ origins, destination, departDate, returnDate, nonStop, deadline }) {
   if (!enabled()) return [];
-  const to = firstAirport(destination);
-  const calls = origins.slice(0, MAX_ORIGINS).filter((o) => o !== to).map((o) => {
-    const args = { flyFrom: o, flyTo: to, departureDate: dmy(departDate), adults: 1, currency: "EUR", sort: "price" };
+  const to = cityOf(destination);
+  const calls = [origins.slice(0, 1)].map(([o]) => {
+    const args = { flyFrom: cityOf(o), flyTo: to, departureDate: dmy(departDate), adults: 1, currency: "EUR", sort: "price" };
     if (returnDate) args.returnDate = dmy(returnDate);
     if (nonStop) args.max_sector_stopovers = 0;
     return search(args, deadline).then((j) => (j.itineraries || []).map((it) => toLeg(it, returnDate)).filter(Boolean));
