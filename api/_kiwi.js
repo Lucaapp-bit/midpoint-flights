@@ -1,14 +1,11 @@
 // Kiwi.com flight search through its public MCP server (no key): adds low-cost
 // carriers (Ryanair, Wizz Air, Pegasus, easyJet...). Never throws; disable with KIWI_MCP=0.
-const { getAirport } = require("./_airports.js");
 
 const URL_MCP = "https://mcp.kiwi.com";
 const TIMEOUT_MS = 25000;
 
 const enabled = () => process.env.KIWI_MCP !== "0";
 
-// Kiwi resolves a city name to all its airports (IST + SAW), so one call per traveler is enough.
-const cityOf = (code) => (getAirport(code) || {}).city || code;
 
 let session = null; // { p: Promise<string>, at }
 let rid = 1;
@@ -40,16 +37,27 @@ function getSession(ms) {
 }
 
 async function search(args, deadline) {
-  const ms = Math.min(TIMEOUT_MS, deadline - Date.now());
-  if (ms <= 500) throw new Error("deadline");
   const call = async () => {
+    const ms = Math.min(TIMEOUT_MS, deadline - Date.now());
+    if (ms <= 500) throw new Error("deadline");
     const sid = await getSession(ms);
     const { msg } = await rpc({ jsonrpc: "2.0", id: rid++, method: "tools/call", params: { name: "search-flight", arguments: args } }, sid, ms);
     const t = msg && msg.result && msg.result.content && msg.result.content.find((c) => c.type === "text");
     if (!t) throw new Error("Kiwi: empty");
-    return JSON.parse(t.text);
+    const j = JSON.parse(t.text);
+    if (j.error) throw new Error("Kiwi: " + j.error);   // transient on their side: retried below
+    return j;
   };
-  try { return await call(); } catch (e) { session = null; return await call(); }
+  let err;
+  for (let i = 0; i < 3; i++) {
+    try { return await call(); } catch (e) {
+      err = e;
+      if (e.message === "deadline") break;
+      session = null;
+      await new Promise((r) => setTimeout(r, 300 * (i + 1)));
+    }
+  }
+  throw err;
 }
 
 const dmy = (iso) => iso.split("-").reverse().join("/");
@@ -78,9 +86,9 @@ function toLeg(it, returnDate) {
 
 async function kiwiLeg({ origins, destination, departDate, returnDate, nonStop, deadline }) {
   if (!enabled()) return [];
-  const to = cityOf(destination);
-  const calls = [origins.slice(0, 1)].map(([o]) => {
-    const args = { flyFrom: cityOf(o), flyTo: to, departureDate: dmy(departDate), adults: 1, currency: "EUR", sort: "price" };
+  // One call per traveler: Kiwi takes a comma list of airport codes (IST,SAW).
+  const calls = [origins.slice(0, 2).join(",")].map((from) => {
+    const args = { flyFrom: from, flyTo: destination, departureDate: dmy(departDate), adults: 1, currency: "EUR", sort: "price" };
     if (returnDate) args.returnDate = dmy(returnDate);
     if (nonStop) args.max_sector_stopovers = 0;
     return search(args, deadline).then((j) => (j.itineraries || []).map((it) => toLeg(it, returnDate)).filter(Boolean));
