@@ -1,7 +1,18 @@
 // Temporary end-to-end diagnostic: GET /api/mp-test?a=MXP&b=IST
 const handler = require("./meeting-points.js");
+const { search, kiwiLeg } = require("./_kiwi.js");
+const { getAirport } = require("./_airports.js");
 module.exports = async (req, res) => {
   const q = req.query || {};
+  if (q.raw) {
+    const dep = q.to || "PRG", t0 = Date.now(), d = { from: (getAirport(q.a || "MXP") || {}).city, to: (getAirport(dep) || {}).city };
+    try {
+      const j = await search({ flyFrom: d.from, flyTo: d.to, departureDate: "08/01/2027", returnDate: "11/01/2027", adults: 1, currency: "EUR", sort: "price" }, Date.now() + 40000);
+      d.n = (j.itineraries || []).length; d.err = j.error || null; d.head = JSON.stringify(j).slice(0, 300);
+      d.legs = (await kiwiLeg({ origins: [q.a || "MXP"], destination: dep, departDate: "2027-01-08", returnDate: "2027-01-11", deadline: Date.now() + 40000 })).length;
+    } catch (e) { d.exc = String(e && e.message); }
+    return res.status(200).json({ ms: Date.now() - t0, ...d });
+  }
   const t0 = Date.now();
   const out = { status: 0, body: null };
   const fake = { status(c) { out.status = c; return this; }, json(b) { out.body = b; return this; }, setHeader() {}, end() {} };
