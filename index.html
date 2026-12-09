@@ -123,15 +123,18 @@ select.pill{padding-right:32px;font-weight:600;cursor:pointer;background-repeat:
 .warn[hidden]{display:none}
 
 /* ---------- night map (colour tokens re-pointed, so the SVG code is unchanged) ---------- */
-.map{--ink:#E7ECF8;--surface:#0B1424;--land:#15233B;--sea:#0A1220;position:relative;background:var(--sea);border-radius:var(--r-l);overflow:hidden;box-shadow:var(--shadow)}
+.map{--ink:#12264A;--surface:#FFFFFF;--land:#E9F1FB;--sea:#8DB7E6;position:relative;background:linear-gradient(155deg,#B9D5F3 0%,#8DB7E6 55%,#6F9FDC 100%);border-radius:var(--r-l);overflow:hidden;box-shadow:var(--shadow)}
 .map svg{display:block;width:100%;height:auto;aspect-ratio:1000/660}
 .map text{font-family:inherit;paint-order:stroke;stroke:var(--land);stroke-linejoin:round}
 .map text.tt{stroke:none}
-.land{fill:var(--land);stroke:rgba(140,170,230,.3);stroke-width:1px;vector-effect:non-scaling-stroke;stroke-linejoin:round}
-.borders{fill:none;stroke:rgba(140,170,230,.14);stroke-width:.7px;vector-effect:non-scaling-stroke;stroke-linejoin:round}
-.zoom{position:absolute;right:14px;top:14px;min-height:40px;padding:0 16px;border:0;border-radius:999px;background:rgba(255,255,255,.12);color:#fff;-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);box-shadow:inset 0 0 0 1px rgba(255,255,255,.2);font:600 .85rem var(--ui);cursor:pointer}
-.zoom:hover{background:rgba(255,255,255,.22)}
+.land{fill:var(--land);stroke:rgba(40,80,140,.28);stroke-width:1px;vector-effect:non-scaling-stroke;stroke-linejoin:round}
+.borders{fill:none;stroke:rgba(40,80,140,.16);stroke-width:.7px;vector-effect:non-scaling-stroke;stroke-linejoin:round}
+.zoom{position:absolute;right:14px;top:14px;min-height:40px;padding:0 16px;border:0;border-radius:999px;background:rgba(255,255,255,.7);color:#12264A;-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);box-shadow:inset 0 0 0 1px rgba(18,38,74,.15);font:600 .85rem var(--ui);cursor:pointer}
+.zoom:hover{background:rgba(255,255,255,.95)}
 .zoom[hidden]{display:none}
+.lcc{display:flex;flex-direction:column;gap:4px;margin-top:6px;padding:12px 14px;border-radius:12px;background:var(--fill);font-size:.88rem;color:var(--ink-2)}
+.lcc strong{color:var(--ink);font-weight:650}
+.lcc a{color:var(--ink);font-weight:600}
 .thread{fill:none;stroke-linecap:round;stroke-dasharray:1}
 .thread.draw{animation:draw .8s cubic-bezier(.3,.7,.2,1) both}
 @keyframes draw{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
@@ -631,6 +634,19 @@ function row(it, i, labels) {
     ? el("a", { class: "cta", href: l.link, target: "_blank", rel: "noopener noreferrer" }, icon("plane"),
         isEn() ? `Flight from ${name}` : `Volo da ${name}`, el("span", { class: "sr" }, isEn() ? `${l.airline ? ` with ${l.airline}` : ""}, book (opens in a new tab)` : `${l.airline ? ` con ${l.airline}` : ""}, prenota (si apre in una nuova scheda)`))
     : (l.airline ? el("span", {}, isEn() ? `Flight from ${name}: search ${l.airline} on its site` : `Volo da ${name}: cerca ${l.airline} sul suo sito`) : null));
+  let lccBox = null;
+  // Low-cost fallback: free search links with route and dates prefilled.
+  const ymd = x => x.slice(2).replace(/-/g, "");
+  const lcc = T.map((l, k) => [labels[k], originCodes()[k] && originCodes()[k][0]]).filter(([, o]) => o);
+  if (state.depart && lcc.length) {
+    const gf = lcc.map(([name, o]) => { const q = `Flights from ${o} to ${d.code} on ${state.depart}` + (state.roundTrip && state.ret ? ` through ${state.ret}` : "") + ` for ${T.length} passengers`;
+      return el("a", { href: `https://www.google.com/travel/flights?hl=${isEn() ? "en" : "it"}&q=${encodeURIComponent(q)}`, target: "_blank", rel: "noopener noreferrer" }, name); });
+    const sk = lcc.map(([name, o]) => el("a", { href: `https://www.skyscanner.net/transport/flights/${o.toLowerCase()}/${d.code.toLowerCase()}/${ymd(state.depart)}/${state.roundTrip && state.ret ? ymd(state.ret) + "/" : ""}?adultsv2=1&cabinclass=economy`, target: "_blank", rel: "noopener noreferrer" }, name));
+    const join = arr => arr.flatMap((a, i) => i ? [", ", a] : [a]);
+    lccBox = (el("div", { class: "lcc" },
+      el("strong", {}, isEn() ? "Low-cost fares (Ryanair, Wizz Air, easyJet)" : "Tariffe low-cost (Ryanair, Wizz Air, easyJet)"),
+      el("span", {}, "Google Flights: ", ...join(gf)), el("span", {}, "Skyscanner: ", ...join(sk))));
+  }
   const bk = new URLSearchParams({ ss: `${d.city}, ${d.country}`, group_adults: String(T.length), no_rooms: "1", lang: isEn() ? "en-gb" : "it" });
   if (state.depart) { bk.set("checkin", state.depart); bk.set("checkout", (state.roundTrip && state.ret) || addDays(state.depart, 2)); }
   links.push(el("a", { class: "cta", href: `https://www.booking.com/searchresults.html?${bk}`, target: "_blank", rel: "noopener noreferrer" },
@@ -652,7 +668,7 @@ function row(it, i, labels) {
       ...T.map((l, k) => legLine(SLOTS[k], labels[k], l, currency)),
       el("span", { class: "split" }, parts),
       pkg),
-    el("div", { class: "book" }, links));
+    el("div", { class: "book" }, links, lccBox));
 }
 function fillPane(pane) {
   listEl = null;
@@ -908,7 +924,7 @@ function renderDyn(v, o) {
     const rr = r || { x0: p.x + 9 * u, y0: p.y - H / 2, x1: p.x + 9 * u + W, y1: p.y + H / 2 };
     taken.push(rr);
     if (rr.far) L.rings.push(`<line x1="${f(p.x)}" y1="${f(p.y)}" x2="${f(clamp(p.x, rr.x0, rr.x1))}" y2="${f(clamp(p.y, rr.y0, rr.y1))}" stroke="rgba(18,38,58,.5)" stroke-width="${f(u)}"/>`);
-    L.tags.push(`<g data-i="${i}" style="cursor:pointer"><title>${esc(results[i].destination.city)}</title><rect x="${f(rr.x0)}" y="${f(rr.y0)}" width="${f(W)}" height="${f(H)}" rx="${f(5 * u)}" fill="${sel ? "var(--ink)" : "var(--surface)"}" stroke="${sel ? "none" : "rgba(18,38,58,.55)"}" stroke-width="${f(u)}"/><text class="tt" x="${f(rr.x0 + W / 2)}" y="${f(rr.y0 + H / 2)}" text-anchor="middle" dominant-baseline="central" font-size="${f(fs * u)}" font-weight="650" fill="${sel ? "var(--paper)" : "var(--ink)"}">${esc(txt)}</text></g>`);
+    L.tags.push(`<g data-i="${i}" style="cursor:pointer"><title>${esc(results[i].destination.city)}</title><rect x="${f(rr.x0)}" y="${f(rr.y0)}" width="${f(W)}" height="${f(H)}" rx="${f(5 * u)}" fill="${sel ? "var(--ink)" : "var(--surface)"}" stroke="${sel ? "none" : "rgba(18,38,58,.55)"}" stroke-width="${f(u)}"/><text class="tt" x="${f(rr.x0 + W / 2)}" y="${f(rr.y0 + H / 2)}" text-anchor="middle" dominant-baseline="central" font-size="${f(fs * u)}" font-weight="650" fill="${sel ? "var(--surface)" : "var(--ink)"}">${esc(txt)}</text></g>`);
   }
   dynG.innerHTML = [L.dots, L.threads, L.rings, L.tags, L.pins, L.labels].map(a => a.join("")).join("");
 }
