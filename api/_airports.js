@@ -171,7 +171,7 @@ const HOTEL_COUNTRY = {
 };
 const HOTEL_CITY = {
   Amsterdam: 170, Zurich: 200, Geneva: 190, Paris: 160, London: 160, Rome: 130, Venice: 150, Florence: 130,
-  Dubrovnik: 130, Reykjavik: 160, Copenhagen: 150, Oslo: 160, Istanbul: 80, Milan: 125, Barcelona: 115
+  Dubrovnik: 130, Zagreb: 105, Budapest: 100, Reykjavik: 160, Copenhagen: 150, Oslo: 160, Istanbul: 80, Milan: 125, Barcelona: 115
 };
 const hotelNight = (a) => HOTEL_CITY[a.city] || HOTEL_COUNTRY[a.country] || 100;
 
