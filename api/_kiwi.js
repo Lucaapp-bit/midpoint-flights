@@ -110,11 +110,4 @@ async function kiwiLeg({ origins, destination, departDate, returnDate, nonStop, 
   return settled.flatMap((x) => (x.status === "fulfilled" ? x.value : []));
 }
 
-const __raw = async (args) => {   // diagnostic: single attempt, no retry
-  const sid = await getSession(20000);
-  const { msg } = await rpc({ jsonrpc: "2.0", id: rid++, method: "tools/call", params: { name: "search-flight", arguments: args } }, sid, 20000);
-  const j = JSON.parse(msg.result.content[0].text);
-  if (j.error) throw new Error(j.error);
-  return (j.itineraries || []).length;
-};
-module.exports = { kiwiLeg, enabled, search, __raw };
+module.exports = { kiwiLeg, enabled, search };
