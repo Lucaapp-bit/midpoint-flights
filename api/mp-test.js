@@ -5,7 +5,7 @@ const { getAirport } = require("./_airports.js");
 module.exports = async (req, res) => {
   const q = req.query || {};
   if (q.raw) {
-    const dep = q.to || "PRG", t0 = Date.now(), d = { from: (getAirport(q.a || "MXP") || {}).city, to: (getAirport(dep) || {}).city };
+    const dep = q.to || "PRG", t0 = Date.now(), d = { from: q.f || (getAirport(q.a || "MXP") || {}).city, to: q.t || (getAirport(dep) || {}).city };
     try {
       const j = await search({ flyFrom: d.from, flyTo: d.to, departureDate: "08/01/2027", returnDate: "11/01/2027", adults: 1, currency: "EUR", sort: "price" }, Date.now() + 40000);
       d.n = (j.itineraries || []).length; d.err = j.error || null; d.head = JSON.stringify(j).slice(0, 300);
