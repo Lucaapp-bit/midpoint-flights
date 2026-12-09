@@ -90,4 +90,4 @@ async function kiwiLeg({ origins, destination, departDate, returnDate, nonStop, 
   return settled.flatMap((x) => (x.status === "fulfilled" ? x.value : []));
 }
 
-module.exports = { kiwiLeg, enabled };
+module.exports = { kiwiLeg, enabled, search };
