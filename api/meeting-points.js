@@ -7,6 +7,7 @@ const MAX_ORIGINS = 6;
 const MAX_TRAVELERS = 5;
 const REAL_CANDIDATES = 16;
 const { ignavLeg, addLinks, enabled: ignavOn } = require("./_ignav.js");
+const { kiwiLeg } = require("./_kiwi.js");
 const AMADEUS_POOL = 36; // ranked list for Amadeus: priced in order, stops once TARGET_RESULTS found
 const TARGET_RESULTS = 8; // cities priced with a live provider (each costs real API calls)
 const REAL_DEADLINE_MS = 50000; // stay under the function limit and return what we have
@@ -211,11 +212,11 @@ module.exports = async (req, res) => {
       if (amadeus) {
         const opts = { ...legOpts, destination: dest, deadline: startedAt + REAL_DEADLINE_MS };
         try {
-          // Amadeus (traditional airlines, live links) + Ignav (low cost, Turkish Airlines).
-          const both = (origins) => Promise.allSettled([amadeusLeg({ ...opts, origins }), ignavLeg({ ...opts, origins })])
-            .then(([am, ig]) => {
-              if (am.status === "rejected" && !(ig.value || []).length) throw am.reason;
-              return mergeLegs(am.value || [], ig.value || []);
+          // Amadeus (traditional airlines) + Ignav + Kiwi (low cost).
+          const both = (origins) => Promise.allSettled([amadeusLeg({ ...opts, origins }), ignavLeg({ ...opts, origins }), kiwiLeg({ ...opts, origins })])
+            .then(([am, ig, kw]) => {
+              if (am.status === "rejected" && !(ig.value || []).length && !(kw.value || []).length) throw am.reason;
+              return mergeLegs(am.value || [], mergeLegs(ig.value || [], kw.value || []));
             });
           const lists = await Promise.all(groups.map(both));
           const combo = lists.every((l) => l.length) ? pickCombo(lists, maxGap) : null;
