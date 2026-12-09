@@ -4,6 +4,13 @@ const { search, kiwiLeg } = require("./_kiwi.js");
 const { getAirport } = require("./_airports.js");
 module.exports = async (req, res) => {
   const q = req.query || {};
+  if (q.seq) {
+    const pairs = [["MXP","PRG"],["MXP","BUD"],["IST","PRG"],["IST","VIE"],["LHR","PRG"],["MXP","VIE"],["IST","BUD"],["LHR","BUD"]];
+    const one = async ([f, t]) => { const t0 = Date.now(); try { const j = await search({ flyFrom: f, flyTo: t, departureDate: "08/01/2027", returnDate: "11/01/2027", adults: 1, currency: "EUR", sort: "price" }, Date.now() + 40000); return `${f}-${t} ok ${Date.now() - t0}ms`; } catch (e) { return `${f}-${t} ERR ${e.message} ${Date.now() - t0}ms`; } };
+    const seq = []; for (const x of pairs.slice(0, 4)) seq.push(await one(x));
+    const par = await Promise.all(pairs.slice(4).map(one));
+    return res.status(200).json({ seq, par });
+  }
   if (q.raw) {
     const dep = q.to || "PRG", t0 = Date.now(), d = { from: q.f || (getAirport(q.a || "MXP") || {}).city, to: q.t || (getAirport(dep) || {}).city };
     try {
