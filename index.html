@@ -132,9 +132,6 @@ select.pill{padding-right:32px;font-weight:600;cursor:pointer;background-repeat:
 .zoom{position:absolute;right:14px;top:14px;min-height:40px;padding:0 16px;border:0;border-radius:999px;background:rgba(255,255,255,.7);color:#12264A;-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);box-shadow:inset 0 0 0 1px rgba(18,38,74,.15);font:600 .85rem var(--ui);cursor:pointer}
 .zoom:hover{background:rgba(255,255,255,.95)}
 .zoom[hidden]{display:none}
-.lcc{display:flex;flex-direction:column;gap:4px;margin-top:6px;padding:12px 14px;border-radius:12px;background:var(--fill);font-size:.88rem;color:var(--ink-2)}
-.lcc strong{color:var(--ink);font-weight:650}
-.lcc a{color:var(--ink);font-weight:600}
 .thread{fill:none;stroke-linecap:round;stroke-dasharray:1}
 .thread.draw{animation:draw .8s cubic-bezier(.3,.7,.2,1) both}
 @keyframes draw{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
@@ -629,24 +626,15 @@ function row(it, i, labels) {
     actsBox.hidden = !add.expOn;
     trip.replaceChildren(...[toggles, tiers, ...rows, actsBox].filter(Boolean));
   }
+  const gfLink = (name, k) => { const o = originCodes()[k] && originCodes()[k][0]; if (!o || !state.depart) return null;
+    const q = `Flights from ${o} to ${d.code} on ${state.depart}` + (state.roundTrip && state.ret ? ` through ${state.ret}` : "") + " cheapest";
+    return el("a", { class: "cta", href: `https://www.google.com/travel/flights?hl=${isEn() ? "en" : "it"}&q=${encodeURIComponent(q)}`, target: "_blank", rel: "noopener noreferrer" }, icon("plane"),
+      isEn() ? `Flight from ${name}` : `Volo da ${name}`, el("span", { class: "sr" }, isEn() ? " on Google Flights (opens in a new tab)" : " su Google Flights (si apre in una nuova scheda)")); };
   // Booking links sit outside the row button (links can't nest in buttons).
   const links = T.map((l, k) => [labels[k], l]).map(([name, l]) => l.link
     ? el("a", { class: "cta", href: l.link, target: "_blank", rel: "noopener noreferrer" }, icon("plane"),
         isEn() ? `Flight from ${name}` : `Volo da ${name}`, el("span", { class: "sr" }, isEn() ? `${l.airline ? ` with ${l.airline}` : ""}, book (opens in a new tab)` : `${l.airline ? ` con ${l.airline}` : ""}, prenota (si apre in una nuova scheda)`))
-    : (l.airline ? el("span", {}, isEn() ? `Flight from ${name}: search ${l.airline} on its site` : `Volo da ${name}: cerca ${l.airline} sul suo sito`) : null));
-  let lccBox = null;
-  // Low-cost fallback: free search links with route and dates prefilled.
-  const ymd = x => x.slice(2).replace(/-/g, "");
-  const lcc = T.map((l, k) => [labels[k], originCodes()[k] && originCodes()[k][0]]).filter(([, o]) => o);
-  if (state.depart && lcc.length) {
-    const gf = lcc.map(([name, o]) => { const q = `Flights from ${o} to ${d.code} on ${state.depart}` + (state.roundTrip && state.ret ? ` through ${state.ret}` : "") + ` for ${T.length} passengers`;
-      return el("a", { href: `https://www.google.com/travel/flights?hl=${isEn() ? "en" : "it"}&q=${encodeURIComponent(q)}`, target: "_blank", rel: "noopener noreferrer" }, name); });
-    const sk = lcc.map(([name, o]) => el("a", { href: `https://www.skyscanner.net/transport/flights/${o.toLowerCase()}/${d.code.toLowerCase()}/${ymd(state.depart)}/${state.roundTrip && state.ret ? ymd(state.ret) + "/" : ""}?adultsv2=1&cabinclass=economy`, target: "_blank", rel: "noopener noreferrer" }, name));
-    const join = arr => arr.flatMap((a, i) => i ? [", ", a] : [a]);
-    lccBox = (el("div", { class: "lcc" },
-      el("strong", {}, isEn() ? "Low-cost fares (Ryanair, Wizz Air, easyJet)" : "Tariffe low-cost (Ryanair, Wizz Air, easyJet)"),
-      el("span", {}, "Google Flights: ", ...join(gf)), el("span", {}, "Skyscanner: ", ...join(sk))));
-  }
+    : gfLink(name, k));
   const bk = new URLSearchParams({ ss: `${d.city}, ${d.country}`, group_adults: String(T.length), no_rooms: "1", lang: isEn() ? "en-gb" : "it" });
   if (state.depart) { bk.set("checkin", state.depart); bk.set("checkout", (state.roundTrip && state.ret) || addDays(state.depart, 2)); }
   links.push(el("a", { class: "cta", href: `https://www.booking.com/searchresults.html?${bk}`, target: "_blank", rel: "noopener noreferrer" },
@@ -668,7 +656,7 @@ function row(it, i, labels) {
       ...T.map((l, k) => legLine(SLOTS[k], labels[k], l, currency)),
       el("span", { class: "split" }, parts),
       pkg),
-    el("div", { class: "book" }, links, lccBox));
+    el("div", { class: "book" }, links));
 }
 function fillPane(pane) {
   listEl = null;
