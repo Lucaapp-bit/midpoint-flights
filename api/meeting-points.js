@@ -7,8 +7,8 @@ const MAX_ORIGINS = 6;
 const MAX_TRAVELERS = 5;
 const REAL_CANDIDATES = 16;
 const { kiwiLeg } = require("./_kiwi.js");
-const AMADEUS_POOL = 36; // ranked list for Amadeus: priced in order, stops once TARGET_RESULTS found
-const TARGET_RESULTS = 8; // cities priced with a live provider (each costs real API calls)
+const AMADEUS_POOL = 12; // ranked list for Amadeus: priced in order, stops once TARGET_RESULTS found
+const TARGET_RESULTS = 6; // cities priced with a live provider (each costs real API calls)
 const REAL_DEADLINE_MS = 50000; // stay under the function limit and return what we have
 
 // Rank every city as a meeting point by geography alone: close to both

@@ -7,6 +7,13 @@ const TIMEOUT_MS = 25000;
 const enabled = () => process.env.KIWI_MCP !== "0";
 
 
+// Kiwi's public endpoint throttles bursts ("Something went wrong"): few calls at a time.
+const MAX_PARALLEL = 3;
+let running = 0;
+const waiting = [];
+const slot = () => new Promise((go) => { if (running < MAX_PARALLEL) { running++; go(); } else waiting.push(go); });
+const release = () => { const n = waiting.shift(); if (n) n(); else running--; };
+
 let session = null; // { p: Promise<string>, at }
 let rid = 1;
 
@@ -37,6 +44,11 @@ function getSession(ms) {
 }
 
 async function search(args, deadline) {
+  await slot();
+  try { return await searchRetry(args, deadline); } finally { release(); }
+}
+
+async function searchRetry(args, deadline) {
   const call = async () => {
     const ms = Math.min(TIMEOUT_MS, deadline - Date.now());
     if (ms <= 500) throw new Error("deadline");
@@ -54,7 +66,7 @@ async function search(args, deadline) {
       err = e;
       if (e.message === "deadline") break;
       session = null;
-      await new Promise((r) => setTimeout(r, 300 * (i + 1)));
+      await new Promise((r) => setTimeout(r, 1000 * (i + 1)));
     }
   }
   throw err;
