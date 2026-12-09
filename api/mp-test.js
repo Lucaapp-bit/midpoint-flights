@@ -4,6 +4,15 @@ const { search, kiwiLeg } = require("./_kiwi.js");
 const { getAirport } = require("./_airports.js");
 module.exports = async (req, res) => {
   const q = req.query || {};
+  if (q.var) {
+    const base = { departureDate: "08/01/2027", returnDate: "11/01/2027", adults: 1, currency: "EUR", sort: "price" };
+    const tests = [["MXP-BUD price", { flyFrom: "MXP", flyTo: "BUD" }], ["MXP-BUD quality", { flyFrom: "MXP", flyTo: "BUD", sort: "quality" }], ["MXP-BUD date", { flyFrom: "MXP", flyTo: "BUD", sort: "date" }],
+      ["MXP-BUD noself", { flyFrom: "MXP", flyTo: "BUD", allow_self_transfer: false }], ["MXP-BUD flex1", { flyFrom: "MXP", flyTo: "BUD", departureDateFlexDays: 1 }],
+      ["MXP-Budapest", { flyFrom: "MXP", flyTo: "Budapest" }], ["LHR-PRG quality", { flyFrom: "LHR", flyTo: "PRG", sort: "quality" }], ["London-Prague", { flyFrom: "London", flyTo: "Prague" }]];
+    const out = [];
+    for (const [n, a] of tests) { const t0 = Date.now(); try { const j = await (async () => { const sid = await require("./_kiwi.js").__raw({ ...base, ...a }); return sid; })(); out.push(`${n} ok ${j}`); } catch (e) { out.push(`${n} ERR ${e.message}`); } }
+    return res.status(200).json(out);
+  }
   if (q.seq) {
     const pairs = [["MXP","PRG"],["MXP","BUD"],["IST","PRG"],["IST","VIE"],["LHR","PRG"],["MXP","VIE"],["IST","BUD"],["LHR","BUD"]];
     const one = async ([f, t]) => { const t0 = Date.now(); try { const j = await search({ flyFrom: f, flyTo: t, departureDate: "08/01/2027", returnDate: "11/01/2027", adults: 1, currency: "EUR", sort: "price" }, Date.now() + 40000); return `${f}-${t} ok ${Date.now() - t0}ms`; } catch (e) { return `${f}-${t} ERR ${e.message} ${Date.now() - t0}ms`; } };
