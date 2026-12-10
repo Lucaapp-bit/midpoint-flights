@@ -83,6 +83,7 @@ button,input,select{font:inherit;color:inherit;touch-action:manipulation}
 .opt-city{display:block;font-weight:600}
 .opt-meta{display:block;font-size:.84rem;color:var(--ink-2)}
 .seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;background:var(--fill);border-radius:14px;padding:4px;margin:14px 16px 6px}
+.seg-trip{margin-top:0}
 .seg button{min-height:40px;border:0;border-radius:10px;background:transparent;color:var(--ink-2);font-weight:600;font-size:.95rem;cursor:pointer;transition:background .25s var(--ease),color .2s,box-shadow .25s}
 .seg button[aria-pressed="true"]{background:var(--surface);color:var(--ink);box-shadow:0 1px 3px rgba(11,18,32,.2)}
 .opt{position:relative;display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:56px;padding:8px 18px 8px 20px}
@@ -168,7 +169,6 @@ select.pill{padding-right:32px;font-weight:600;cursor:pointer;background-repeat:
 .split i{display:block;height:100%}
 .split .sa{background:var(--a)}.split .sb{background:var(--b)}.split .sc{background:var(--c)}.split .sd{background:var(--d)}.split .se{background:var(--e)}
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 2px}
-.chip.info{background:var(--sunk,#EEF2F8);color:var(--ink-2,#42536F)}
 .chip{display:inline-block;padding:4px 10px;border-radius:999px;background:var(--good-bg);color:var(--good);font-size:.76rem;font-weight:650}
 .err{margin:0 4px 14px;border-left:3px solid var(--err);padding:4px 0 4px 14px;color:var(--err);max-width:30rem}
 .hint-box{max-width:30rem;margin:0 4px;color:var(--ink-2);font-size:.95rem}
@@ -312,7 +312,7 @@ const EN = {
   "Periodo": "Period", "Quando partire": "When to leave", "Prossimo mese": "Next month", "Prossimi 2 mesi": "Next 2 months", "Prossimi 3 mesi": "Next 3 months",
   "Quanti mesi guardare": "How many months to check", "Partenza": "Departure", "Giovedì": "Thursday", "Venerdì": "Friday", "Sabato": "Saturday",
   "Giorno di partenza": "Departure day", "Durata": "Length", "2 notti": "2 nights", "3 notti": "3 nights", "4 notti": "4 nights", "7 notti": "7 nights",
-  "Durata del viaggio": "Trip length", "Ritorno": "Return", "Solo andata": "One way",
+  "Durata del viaggio": "Trip length", "Ritorno": "Return", "Solo andata": "One way", "Andata e ritorno": "Round trip", "Tipo di viaggio": "Trip type",
   "Nessun limite": "No limit", "Budget massimo totale in euro": "Maximum total budget in euros", "Budget": "Budget",
   "Meno ore": "Fewer hours", "Più ore": "More hours", "Arrivare insieme": "Arrive together", "Differenza massima": "Maximum gap",
   "Solo voli diretti": "Nonstop flights only", "MidPoint, dove ci vediamo?": "MidPoint: where do we meet?",
@@ -582,22 +582,7 @@ function row(it, i, labels) {
       el("span", { class: "cd-place" }, el("span", { class: "cd-city" }, d.city), el("span", { class: "cd-country" }, [d.country, span].filter(Boolean).join(" · "))),
       el("span", { class: "cd-price" }, price, sub)));
   const chips = state.sync && it.arrivalGapMinutes != null ? [it.arrivalGapMinutes <= 10 ? tr("Arrivi insieme") : (isEn() ? `Arrive ${it.arrivalGapMinutes} min apart` : `Arrivi a ${it.arrivalGapMinutes} min`)] : [];
-  const hm = m => `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, "0")}`;
-  const R = state.data && state.data.results || [];
-  if (R.length > 1) {
-    const ref = i === 0 ? R[1] : R[0], dp = Math.round(ref.total - total), dt = sumMin(ref) - sumMin(it);
-    if (i === 0 && dp > 0) chips.push(isEn() ? `${fmt(dp, currency)} less than the 2nd` : `${fmt(dp, currency)} in meno della seconda`);
-    if (i > 0 && dp < 0) chips.push(isEn() ? `${fmt(-dp, currency)} more than the 1st` : `${fmt(-dp, currency)} in più della prima`);
-    if (i > 0 && dt > 30) chips.push(isEn() ? `${hm(dt)} less flying in total` : `${hm(dt)} di volo in meno in totale`);
-    if (i === 0 && dt < -30) chips.push(isEn() ? `${hm(-dt)} more flying than the 2nd` : `${hm(-dt)} di volo in più della seconda`);
-  }
-  if (T.length > 1) {
-    const pr = T.map(l => l.price || 0), mx = Math.max(...pr), mn = Math.min(...pr), k = pr.indexOf(mx);
-    if (mx - mn >= 30) chips.push(isEn() ? `Pays most: ${labels[k]} (${fmt(mx, currency)})` : `Paga di più: ${labels[k]} (${fmt(mx, currency)})`);
-  }
   const parts = T.map((l, k) => { const e = el("i", { class: "s" + SLOTS[k] }); e.style.width = (l.price / total) * 100 + "%"; return e; });
-  const info = el("span", { class: "chips dest" });
-  destInfo(d).then(list => info.append(...list.map(t => el("span", { class: "chip info" }, t))));
   const trip = el("div", { class: "trip" });
   const line = (label, val, cls) => el("div", { class: "tl " + (cls || "") }, el("span", {}, label), el("b", {}, val));
   const carDays = Math.max(1, nights() + 1);
@@ -683,32 +668,10 @@ function row(it, i, labels) {
   return el("li", { class: "card" }, hero,
     el("div", { class: "cd-body" },
       chips.length ? el("span", { class: "chips" }, chips.map(c => el("span", { class: "chip" }, c))) : null,
-      info,
       ...T.map((l, k) => legLine(SLOTS[k], labels[k], l, currency)),
       el("span", { class: "split" }, parts),
       pkg),
     el("div", { class: "book" }, links));
-}
-// ---- destination info: currency and time difference
-const CI = { Italy: ["EUR", "Europe/Rome"], France: ["EUR", "Europe/Paris"], Germany: ["EUR", "Europe/Berlin"], Spain: ["EUR", "Europe/Madrid"], Netherlands: ["EUR", "Europe/Amsterdam"], Austria: ["EUR", "Europe/Vienna"],
-  Portugal: ["EUR", "Europe/Lisbon"], Ireland: ["EUR", "Europe/Dublin"], Belgium: ["EUR", "Europe/Brussels"], Finland: ["EUR", "Europe/Helsinki"], Greece: ["EUR", "Europe/Athens"], Croatia: ["EUR", "Europe/Zagreb"],
-  Slovenia: ["EUR", "Europe/Ljubljana"], Slovakia: ["EUR", "Europe/Bratislava"], Latvia: ["EUR", "Europe/Riga"], Estonia: ["EUR", "Europe/Tallinn"], Lithuania: ["EUR", "Europe/Vilnius"], Malta: ["EUR", "Europe/Malta"], Cyprus: ["EUR", "Asia/Nicosia"],
-  UK: ["GBP", "Europe/London"], Switzerland: ["CHF", "Europe/Zurich"], Denmark: ["DKK", "Europe/Copenhagen"], Sweden: ["SEK", "Europe/Stockholm"], Norway: ["NOK", "Europe/Oslo"], Iceland: ["ISK", "Atlantic/Reykjavik"],
-  Czechia: ["CZK", "Europe/Prague"], Hungary: ["HUF", "Europe/Budapest"], Poland: ["PLN", "Europe/Warsaw"], Romania: ["RON", "Europe/Bucharest"], Bulgaria: ["BGN", "Europe/Sofia"], Turkey: ["TRY", "Europe/Istanbul"],
-  Serbia: ["RSD", "Europe/Belgrade"], Albania: ["ALL", "Europe/Tirane"], Morocco: ["MAD", "Africa/Casablanca"], Egypt: ["EGP", "Africa/Cairo"], "United States": ["USD", "America/New_York"], Japan: ["JPY", "Asia/Tokyo"] };
-const FX = new Map();
-const fx = cur => { if (!FX.has(cur)) FX.set(cur, fetch(`https://api.frankfurter.app/latest?from=EUR&to=${cur}`).then(r => r.json()).then(x => x.rates && x.rates[cur] || null).catch(() => null)); return FX.get(cur); };
-const offsetMin = (tz, iso) => { try { const f = new Intl.DateTimeFormat("en-US", { timeZone: tz, timeZoneName: "longOffset" }).formatToParts(new Date(iso + "T12:00:00Z")).find(p => p.type === "timeZoneName").value;
-  const m = /GMT([+-])(\d\d):(\d\d)/.exec(f); return m ? (m[1] === "-" ? -1 : 1) * (+m[2] * 60 + +m[3]) : 0; } catch { return null; } };
-async function destInfo(d) {
-  const out = [], ci = CI[d.countryEn];
-  if (!ci) return out;
-  const [cur, tz] = ci;
-  if (cur !== "EUR") { const r = await fx(cur); if (r) out.push(`1 € ≈ ${r >= 100 ? Math.round(r) : r.toFixed(2)} ${cur}`); }
-  else out.push(isEn() ? "Currency: euro" : "Valuta: euro");
-  const day = state.depart || todayISO(), oa = offsetMin(tz, day), ob = offsetMin("Europe/Rome", day);
-  if (oa != null && ob != null && oa !== ob) { const h = (oa - ob) / 60; out.push(isEn() ? `Time: ${h > 0 ? "+" : "−"}${Math.abs(h)} h vs Italy` : `Fuso: ${h > 0 ? "+" : "−"}${Math.abs(h)} h rispetto all'Italia`); }
-  return out;
 }
 function downloadIcs(d) {
   const ymd = x => x.replace(/-/g, ""), end = addDays((state.roundTrip && state.ret) || state.depart, 1);
@@ -1106,9 +1069,13 @@ function App(animate) {
     optRow(tr("Durata"), null, sel(state.flexNights, [["2", tr("2 notti")], ["3", tr("3 notti")], ["4", tr("4 notti")], ["7", tr("7 notti")]], v => { state.flexNights = v; }, tr("Durata del viaggio")))
   ] : [
     optRow(tr("Partenza"), null, dDep),
-    optRow(tr("Ritorno"), state.roundTrip ? null : tr("Solo andata"), state.roundTrip ? dRet : null,
-      switchEl("sw-rt", tr("Ritorno"), state.roundTrip, v => { state.roundTrip = v; rerender("sw-rt"); }))
+    ...(state.roundTrip ? [optRow(tr("Ritorno"), null, dRet)] : [])
   ];
+  const segTrip = el("div", { class: "seg seg-trip", role: "group", "aria-label": tr("Tipo di viaggio") },
+    el("button", { type: "button", id: "seg-rt", "aria-pressed": String(state.roundTrip),
+      onclick: () => { if (!state.roundTrip) { state.roundTrip = true; rerender("seg-rt"); } } }, tr("Andata e ritorno")),
+    el("button", { type: "button", id: "seg-ow", "aria-pressed": String(!state.roundTrip),
+      onclick: () => { if (state.roundTrip) { state.roundTrip = false; rerender("seg-ow"); } } }, tr("Solo andata")));
 
   const bud = el("input", { type: "number", class: "pill", inputmode: "numeric", min: "0", placeholder: tr("Nessun limite"), value: state.budget, "aria-label": tr("Budget massimo totale in euro") });
   bud.addEventListener("input", e => { state.budget = e.target.value; });
@@ -1129,7 +1096,7 @@ function App(animate) {
   const hrsRow = optRow(tr("Differenza massima"), null, el("span", { class: "stepper" }, hMinus, hrsOut, hPlus));
   hrsRow.id = "hrsrow";
 
-  const opts = el("div", { class: "opts" }, seg, dateRows,
+  const opts = el("div", { class: "opts" }, seg, ...(state.flexOn ? [] : [segTrip]), dateRows,
     optRow(tr("Budget"), null, el("span", { class: "money" }, bud, el("span", { "aria-hidden": "true" }, "€"))),
     optRow(tr("Solo voli diretti"), null, switchEl("sw-ns", tr("Solo voli diretti"), state.nonStop, v => { state.nonStop = v; })),
     syncRow, hrsRow);
