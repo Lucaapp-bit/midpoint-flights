@@ -538,7 +538,7 @@ function paintTile(tile, w) {
 const ADD = new Map();
 const photoUrl = code => `/api/extras?${new URLSearchParams({ code, only: "img", from: "2030-01-01" })}`;
 const HOTEL_MULT = { eco: 0.6, std: 1, comfort: 1.7 };
-const CAR_DAY = 45;
+const CAR_DAY = 30; // smallest economy car, the cheapest class
 const nights = () => state.roundTrip && state.ret && state.depart ? Math.max(0, Math.round((Date.parse(state.ret) - Date.parse(state.depart)) / 864e5)) : 0;
 const hotelCost = (r, tier = "std") => r.currency !== "EUR" ? 0
   : Math.round(nights() * Math.ceil(travs(r).length / 2) * (r.destination.hotelNight || 100) * HOTEL_MULT[tier] / 5) * 5;
@@ -579,7 +579,7 @@ function row(it, i, labels) {
   const line = (label, val, cls) => el("div", { class: "tl " + (cls || "") }, el("span", {}, label), el("b", {}, val));
   const carDays = Math.max(1, nights() + 1);
   const hasPkg = nights() > 0 && currency === "EUR";
-  if (add.tier === undefined) Object.assign(add, { tier: "std", hotel: true, expOn: false });
+  if (add.tier === undefined) Object.assign(add, { tier: "eco", hotel: true, expOn: false });
   const pkgSum = el("summary", {});
   const actsBox = el("div", { class: "extras-body" }); actsBox.hidden = true;
   const pkg = hasPkg ? el("details", { class: "pkg" }, pkgSum, trip) : null;
@@ -613,7 +613,7 @@ function row(it, i, labels) {
     const rooms = Math.ceil(T.length / 2), nn = nights();
     const rows = [line(isEn() ? `Flights · ${inN(T.length)}` : `Voli · ${inN(T.length)}`, fmt(total, currency))];
     if (add.hotel) rows.push(line(isEn() ? `Hotel · ${nn} ${nn === 1 ? "night" : "nights"}, ${rooms} ${rooms === 1 ? "room" : "rooms"}` : `Hotel · ${nn} ${nn === 1 ? "notte" : "notti"}, ${rooms} ${rooms === 1 ? "camera" : "camere"}`, "≈ " + fmt(hot, currency)));
-    if (add.car) rows.push(line(isEn() ? `Car · ${carDays} ${carDays === 1 ? "day" : "days"}` : `Auto · ${carDays} ${carDays === 1 ? "giorno" : "giorni"}`, "≈ " + fmt(car, currency)));
+    if (add.car) rows.push(line(isEn() ? `Economy car · ${carDays} ${carDays === 1 ? "day" : "days"}` : `Auto economica · ${carDays} ${carDays === 1 ? "giorno" : "giorni"}`, "≈ " + fmt(car, currency)));
     if (add.expOn) rows.push(line(isEn() ? "Things to do" : "Esperienze", exp ? fmt(exp, currency) : (isEn() ? "pick below" : "scegli sotto")));
     rows.push(line(isEn() ? "Per person" : "A persona", (hot || car ? "≈ " : "") + fmt(all / T.length, currency), "pp"));
     const toggles = el("div", { class: "addons" },
