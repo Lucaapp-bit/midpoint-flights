@@ -408,9 +408,8 @@ const sameCity = () => { const c = chosen().filter(Boolean).map(o => o.city); re
 const ready = () => chosen().every(Boolean) && !sameCity();
 const GROUP_IT = ["", "", "due", "tre", "quattro", "cinque"], GROUP_EN = ["", "", "two", "three", "four", "five"];
 const inN = n => isEn() ? `for ${GROUP_EN[n]}` : `in ${GROUP_IT[n]}`;
-const maxLeg = r => Math.max(...travs(r).map(l => l.price || 0));
-const SORT_KEY = { price: r => r.total, fair: r => r.priceDiff * 1000 + r.total, minmax: r => maxLeg(r) * 1000 + r.total, fast: r => travs(r).reduce((t, l) => t + (l.durationMinutes || 0), 0) };
-const BEST_LABEL = { price: "la più economica", fair: "la più equa", minmax: "il minimo per chi spende di più", fast: "la più veloce" };
+const SORT_KEY = { price: r => r.total, fair: r => r.priceDiff * 1000 + r.total, fast: r => travs(r).reduce((t, l) => t + (l.durationMinutes || 0), 0) };
+const BEST_LABEL = { price: "la più economica", fair: "la più equa", fast: "la più veloce" };
 const travs = it => it.travelers || [it.travelerA, it.travelerB];
 const cityNames = () => slots().map((s, i) => state[s] && state[s].city || `Partenza ${i + 1}`);
 const sumMin = r => travs(r).reduce((t, l) => t + (l.durationMinutes || 0), 0);
@@ -699,7 +698,7 @@ function fillPane(pane) {
     return;
   }
   const labels = cityNames();
-  const SORTS = [["price", tr("Più economiche")], ["fair", tr("Più eque")], ["minmax", tr("Meno al più penalizzato")], ["fast", tr("Più veloci")]];
+  const SORTS = [["price", tr("Più economiche")], ["fair", tr("Più eque")], ["fast", tr("Più veloci")]];
   const key = SORT_KEY;
   const sortBar = el("div", { class: "tools" },
     el("div", { class: "pills", role: "group", "aria-label": tr("Ordina") }, SORTS.map(([k, label]) => el("button", {
