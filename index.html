@@ -168,6 +168,7 @@ select.pill{padding-right:32px;font-weight:600;cursor:pointer;background-repeat:
 .split i{display:block;height:100%}
 .split .sa{background:var(--a)}.split .sb{background:var(--b)}.split .sc{background:var(--c)}.split .sd{background:var(--d)}.split .se{background:var(--e)}
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 2px}
+.chip.info{background:var(--sunk,#EEF2F8);color:var(--ink-2,#42536F)}
 .chip{display:inline-block;padding:4px 10px;border-radius:999px;background:var(--good-bg);color:var(--good);font-size:.76rem;font-weight:650}
 .err{margin:0 4px 14px;border-left:3px solid var(--err);padding:4px 0 4px 14px;color:var(--err);max-width:30rem}
 .hint-box{max-width:30rem;margin:0 4px;color:var(--ink-2);font-size:.95rem}
@@ -292,7 +293,7 @@ const EN = {
   "Senza scali non ci sono voli da entrambe le città: includi gli scali.": "There are no nonstop flights from every city: include stops.",
   "La ricerca non è arrivata a tutte le città: riprova.": "The search didn't reach every city: try again.",
   "Nessun volo da entrambe le città verso le destinazioni controllate: prova altre date.": "No flights from every city to the destinations checked: try other dates.",
-  "Più economiche": "Cheapest", "Più eque": "Fairest", "Più veloci": "Fastest", "Ordina": "Sort",
+  "Più economiche": "Cheapest", "Più eque": "Fairest", "Più veloci": "Fastest", "Meno al più penalizzato": "Lowest for the one who pays most", "il minimo per chi spende di più": "lowest for whoever pays most", "Calendario": "Calendar", "Cosa fare": "Things to do", "Pagherebbe di più": "Pays most", "Ordina": "Sort",
   "Condividi": "Share", "Link copiato": "Link copied", "Vedi le città": "See cities",
   "Nessuna città raggiungibile da entrambi in queste date.": "No city reachable from everyone on these dates.",
   "Mappa del mondo con le città di partenza e i punti d'incontro": "World map with departure cities and meeting points",
@@ -407,6 +408,9 @@ const sameCity = () => { const c = chosen().filter(Boolean).map(o => o.city); re
 const ready = () => chosen().every(Boolean) && !sameCity();
 const GROUP_IT = ["", "", "due", "tre", "quattro", "cinque"], GROUP_EN = ["", "", "two", "three", "four", "five"];
 const inN = n => isEn() ? `for ${GROUP_EN[n]}` : `in ${GROUP_IT[n]}`;
+const maxLeg = r => Math.max(...travs(r).map(l => l.price || 0));
+const SORT_KEY = { price: r => r.total, fair: r => r.priceDiff * 1000 + r.total, minmax: r => maxLeg(r) * 1000 + r.total, fast: r => travs(r).reduce((t, l) => t + (l.durationMinutes || 0), 0) };
+const BEST_LABEL = { price: "la più economica", fair: "la più equa", minmax: "il minimo per chi spende di più", fast: "la più veloce" };
 const travs = it => it.travelers || [it.travelerA, it.travelerB];
 const cityNames = () => slots().map((s, i) => state[s] && state[s].city || `Partenza ${i + 1}`);
 const sumMin = r => travs(r).reduce((t, l) => t + (l.durationMinutes || 0), 0);
@@ -573,12 +577,27 @@ function row(it, i, labels) {
   { const u = photoUrl(d.code), im = new Image(); im.onload = () => { hero.style.backgroundImage = `url("${u}")`; hero.classList.add("has"); }; im.src = u; }
   const price = el("span", { class: "cd-total" }), sub = el("span", { class: "cd-sub" });
   hero.append(
-    el("span", { class: "cd-top" }, i === 0 ? el("span", { class: "best" }, tr({ price: "la più economica", fair: "la più equa", fast: "la più veloce" }[state.sortBy])) : el("span"), pill),
+    el("span", { class: "cd-top" }, i === 0 ? el("span", { class: "best" }, tr(BEST_LABEL[state.sortBy])) : el("span"), pill),
     el("span", { class: "cd-bot" },
       el("span", { class: "cd-place" }, el("span", { class: "cd-city" }, d.city), el("span", { class: "cd-country" }, [d.country, span].filter(Boolean).join(" · "))),
       el("span", { class: "cd-price" }, price, sub)));
   const chips = state.sync && it.arrivalGapMinutes != null ? [it.arrivalGapMinutes <= 10 ? tr("Arrivi insieme") : (isEn() ? `Arrive ${it.arrivalGapMinutes} min apart` : `Arrivi a ${it.arrivalGapMinutes} min`)] : [];
+  const hm = m => `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, "0")}`;
+  const R = state.data && state.data.results || [];
+  if (R.length > 1) {
+    const ref = i === 0 ? R[1] : R[0], dp = Math.round(ref.total - total), dt = sumMin(ref) - sumMin(it);
+    if (i === 0 && dp > 0) chips.push(isEn() ? `${fmt(dp, currency)} less than the 2nd` : `${fmt(dp, currency)} in meno della seconda`);
+    if (i > 0 && dp < 0) chips.push(isEn() ? `${fmt(-dp, currency)} more than the 1st` : `${fmt(-dp, currency)} in più della prima`);
+    if (i > 0 && dt > 30) chips.push(isEn() ? `${hm(dt)} less flying in total` : `${hm(dt)} di volo in meno in totale`);
+    if (i === 0 && dt < -30) chips.push(isEn() ? `${hm(-dt)} more flying than the 2nd` : `${hm(-dt)} di volo in più della seconda`);
+  }
+  if (T.length > 1) {
+    const pr = T.map(l => l.price || 0), mx = Math.max(...pr), mn = Math.min(...pr), k = pr.indexOf(mx);
+    if (mx - mn >= 30) chips.push(isEn() ? `Pays most: ${labels[k]} (${fmt(mx, currency)})` : `Paga di più: ${labels[k]} (${fmt(mx, currency)})`);
+  }
   const parts = T.map((l, k) => { const e = el("i", { class: "s" + SLOTS[k] }); e.style.width = (l.price / total) * 100 + "%"; return e; });
+  const info = el("span", { class: "chips dest" });
+  destInfo(d).then(list => info.append(...list.map(t => el("span", { class: "chip info" }, t))));
   const trip = el("div", { class: "trip" });
   const line = (label, val, cls) => el("div", { class: "tl " + (cls || "") }, el("span", {}, label), el("b", {}, val));
   const carDays = Math.max(1, nights() + 1);
@@ -649,6 +668,9 @@ function row(it, i, labels) {
     : "https://www.kayak.com/cars";
   links.push(el("a", { class: "cta", href: carHref, target: "_blank", rel: "noopener noreferrer" },
     icon("car"), tr("Auto"), el("span", { class: "sr" }, isEn() ? " on Kayak (opens in a new tab)" : " su Kayak (si apre in una nuova scheda)")));
+  links.push(el("a", { class: "cta", href: `https://www.google.com/search?q=${encodeURIComponent((isEn() ? "things to do in " : "cosa fare a ") + d.city)}`, target: "_blank", rel: "noopener noreferrer" },
+    icon("pin"), tr("Cosa fare"), el("span", { class: "sr" }, isEn() ? " (opens in a new tab)" : " (si apre in una nuova scheda)")));
+  if (state.depart) links.push(el("button", { type: "button", class: "cta", onclick: () => downloadIcs(d) }, icon("cal"), el("span", {}, tr("Calendario"))));
   links.push(el("button", { type: "button", class: "cta", onclick: async ev => {
     const btn = ev.currentTarget, days = state.depart ? (state.roundTrip && state.ret ? `${fmtDay(state.depart)} – ${fmtDay(state.ret)}` : fmtDay(state.depart)) : "";
     const lines = T.map((l, k) => `${labels[k]}: ${fmt(l.price, currency)}${l.link ? ` ${l.link}` : ""}`);
@@ -661,10 +683,40 @@ function row(it, i, labels) {
   return el("li", { class: "card" }, hero,
     el("div", { class: "cd-body" },
       chips.length ? el("span", { class: "chips" }, chips.map(c => el("span", { class: "chip" }, c))) : null,
+      info,
       ...T.map((l, k) => legLine(SLOTS[k], labels[k], l, currency)),
       el("span", { class: "split" }, parts),
       pkg),
     el("div", { class: "book" }, links));
+}
+// ---- destination info: currency and time difference
+const CI = { Italy: ["EUR", "Europe/Rome"], France: ["EUR", "Europe/Paris"], Germany: ["EUR", "Europe/Berlin"], Spain: ["EUR", "Europe/Madrid"], Netherlands: ["EUR", "Europe/Amsterdam"], Austria: ["EUR", "Europe/Vienna"],
+  Portugal: ["EUR", "Europe/Lisbon"], Ireland: ["EUR", "Europe/Dublin"], Belgium: ["EUR", "Europe/Brussels"], Finland: ["EUR", "Europe/Helsinki"], Greece: ["EUR", "Europe/Athens"], Croatia: ["EUR", "Europe/Zagreb"],
+  Slovenia: ["EUR", "Europe/Ljubljana"], Slovakia: ["EUR", "Europe/Bratislava"], Latvia: ["EUR", "Europe/Riga"], Estonia: ["EUR", "Europe/Tallinn"], Lithuania: ["EUR", "Europe/Vilnius"], Malta: ["EUR", "Europe/Malta"], Cyprus: ["EUR", "Asia/Nicosia"],
+  UK: ["GBP", "Europe/London"], Switzerland: ["CHF", "Europe/Zurich"], Denmark: ["DKK", "Europe/Copenhagen"], Sweden: ["SEK", "Europe/Stockholm"], Norway: ["NOK", "Europe/Oslo"], Iceland: ["ISK", "Atlantic/Reykjavik"],
+  Czechia: ["CZK", "Europe/Prague"], Hungary: ["HUF", "Europe/Budapest"], Poland: ["PLN", "Europe/Warsaw"], Romania: ["RON", "Europe/Bucharest"], Bulgaria: ["BGN", "Europe/Sofia"], Turkey: ["TRY", "Europe/Istanbul"],
+  Serbia: ["RSD", "Europe/Belgrade"], Albania: ["ALL", "Europe/Tirane"], Morocco: ["MAD", "Africa/Casablanca"], Egypt: ["EGP", "Africa/Cairo"], "United States": ["USD", "America/New_York"], Japan: ["JPY", "Asia/Tokyo"] };
+const FX = new Map();
+const fx = cur => { if (!FX.has(cur)) FX.set(cur, fetch(`https://api.frankfurter.app/latest?from=EUR&to=${cur}`).then(r => r.json()).then(x => x.rates && x.rates[cur] || null).catch(() => null)); return FX.get(cur); };
+const offsetMin = (tz, iso) => { try { const f = new Intl.DateTimeFormat("en-US", { timeZone: tz, timeZoneName: "longOffset" }).formatToParts(new Date(iso + "T12:00:00Z")).find(p => p.type === "timeZoneName").value;
+  const m = /GMT([+-])(\d\d):(\d\d)/.exec(f); return m ? (m[1] === "-" ? -1 : 1) * (+m[2] * 60 + +m[3]) : 0; } catch { return null; } };
+async function destInfo(d) {
+  const out = [], ci = CI[d.countryEn];
+  if (!ci) return out;
+  const [cur, tz] = ci;
+  if (cur !== "EUR") { const r = await fx(cur); if (r) out.push(`1 € ≈ ${r >= 100 ? Math.round(r) : r.toFixed(2)} ${cur}`); }
+  else out.push(isEn() ? "Currency: euro" : "Valuta: euro");
+  const day = state.depart || todayISO(), oa = offsetMin(tz, day), ob = offsetMin("Europe/Rome", day);
+  if (oa != null && ob != null && oa !== ob) { const h = (oa - ob) / 60; out.push(isEn() ? `Time: ${h > 0 ? "+" : "−"}${Math.abs(h)} h vs Italy` : `Fuso: ${h > 0 ? "+" : "−"}${Math.abs(h)} h rispetto all'Italia`); }
+  return out;
+}
+function downloadIcs(d) {
+  const ymd = x => x.replace(/-/g, ""), end = addDays((state.roundTrip && state.ret) || state.depart, 1);
+  const lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//MidPoint Flights//IT", "BEGIN:VEVENT", `UID:${Date.now()}-${d.code}@midpoint-flights`,
+    `DTSTAMP:${new Date().toISOString().replace(/[-:]/g, "").replace(/\.\d+/, "")}`, `DTSTART;VALUE=DATE:${ymd(state.depart)}`, `DTEND;VALUE=DATE:${ymd(end)}`,
+    `SUMMARY:${isEn() ? "Meet in" : "Incontro a"} ${d.city}`, `DESCRIPTION:${isEn() ? "Planned with MidPoint Flights" : "Organizzato con MidPoint Flights"}`, "END:VEVENT", "END:VCALENDAR"];
+  const a = el("a", { href: URL.createObjectURL(new Blob([lines.join("\r\n")], { type: "text/calendar" })), download: `midpoint-${d.city.toLowerCase().replace(/[^a-z]/g, "")}.ics` });
+  document.body.append(a); a.click(); a.remove();
 }
 function fillPane(pane) {
   listEl = null;
@@ -684,8 +736,8 @@ function fillPane(pane) {
     return;
   }
   const labels = cityNames();
-  const SORTS = [["price", tr("Più economiche")], ["fair", tr("Più eque")], ["fast", tr("Più veloci")]];
-  const key = { price: base, fair: r => r.priceDiff * 1000 + base(r), fast: sumMin };
+  const SORTS = [["price", tr("Più economiche")], ["fair", tr("Più eque")], ["minmax", tr("Meno al più penalizzato")], ["fast", tr("Più veloci")]];
+  const key = SORT_KEY;
   const sortBar = el("div", { class: "tools" },
     el("div", { class: "pills", role: "group", "aria-label": tr("Ordina") }, SORTS.map(([k, label]) => el("button", {
       type: "button", class: "pill", "aria-pressed": String(state.sortBy === k),
@@ -707,7 +759,7 @@ function scanRow(x, i, labels) {
   return el("li", {}, el("button", { type: "button", class: "row", "aria-pressed": "false", onclick: () => openScan(x) },
     el("span", { class: "row-head" },
       el("span", { class: "row-place" },
-        el("span", { class: "row-city" }, `${fmtDay(x.depart)} → ${fmtDay(x.ret)}`), i === 0 ? el("span", { class: "best" }, tr({ price: "la più economica", fair: "la più equa", fast: "la più veloce" }[state.sortBy])) : null,
+        el("span", { class: "row-city" }, `${fmtDay(x.depart)} → ${fmtDay(x.ret)}`), i === 0 ? el("span", { class: "best" }, tr(BEST_LABEL[state.sortBy])) : null,
         el("span", { class: "row-country" }, `${d.city}, ${d.country}`)),
       el("span", { class: "row-price" }, el("span", { class: "row-total" }, fmt(b.total, b.currency)), el("span", { class: "row-sub" }, inN(travs(b).length)))),
     ...travs(b).map((l, k) => legLine(SLOTS[k], labels[k], l, b.currency)),
@@ -967,6 +1019,8 @@ function paintProvider() {
 const root = document.getElementById("root");
 
 const ICONS = {
+  pin: '<path d="M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 0 1 16 0z"/><circle cx="12" cy="10" r="3"/>',
+  cal: '<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>',
   plane: '<path d="M17.8 19.2 16 11l3.5-3.5a2.1 2.1 0 0 0-3-3L13 8 4.8 6.2 3.4 7.6l6.4 3.4-3.1 3.1-3-.5L3 15l3.5 1.5L8 20l1.4-.7-.5-3 3.1-3.1 3.4 6.4z"/>',
   bed: '<path d="M2 20v-8a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v8M4 10V6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v4M12 4v6M2 18h20"/>',
   car: '<path d="M19 17h2c.6 0 1-.4 1-1v-3c0-.9-.7-1.7-1.5-1.9C18.7 10.6 16 10 16 10s-1.3-1.4-2.2-2.3c-.5-.4-1.1-.7-1.8-.7H5c-.6 0-1.1.4-1.4.9l-1.4 2.9A3.7 3.7 0 0 0 2 12v4c0 .6.4 1 1 1h2M9 17h6"/><circle cx="7" cy="17" r="2"/><circle cx="17" cy="17" r="2"/>',
@@ -1162,6 +1216,8 @@ function shareUrl() {
   if (state.n > 4) q.set("f", state.e.text);
   if (state.roundTrip && state.ret) q.set("r", state.ret);
   if (state.nonStop) q.set("n", "1");
+  if (state.budget) q.set("g", state.budget);
+  if (state.sync) q.set("s", state.syncHours);
   return `${location.origin}${location.pathname}?${q}`;
 }
 async function fromUrl() {
@@ -1174,6 +1230,8 @@ async function fromUrl() {
   found.forEach((r, i) => { state[SLOTS[i]] = r[0]; state["text" + SLOTS[i].toUpperCase()] = r[0].text; });
   state.depart = q.get("d"); state.roundTrip = !!q.get("r"); if (q.get("r")) state.ret = q.get("r");
   state.nonStop = q.get("n") === "1";
+  if (/^\d+$/.test(q.get("g") || "")) state.budget = q.get("g");
+  if (/^\d+$/.test(q.get("s") || "")) { state.sync = true; state.syncHours = q.get("s"); }
   run();
 }
 let runSeq = 0;
@@ -1199,7 +1257,7 @@ async function run() {
     if (!wide) return;
     const full = await API.meeting(q());
     if (my !== runSeq || !full.results.length) return;
-    const bySort = { price: base, fair: r => r.priceDiff * 1000 + base(r), fast: sumMin }[state.sortBy];
+    const bySort = SORT_KEY[state.sortBy];
     full.results.sort((x, y) => bySort(x) - bySort(y));
     if (full.results[0].total < state.data.results[0].total || full.results.length > state.data.results.length) {
       state.data = full; state.sel = 0; repaintPane(); paintMap({ anim: true });

@@ -53,7 +53,7 @@ async function cheapestLeg(origins, destination, opts) {
 // English names are the raw airport-table values; Italian is the default.
 const english = (list, lang) => lang !== "en" ? list : list.map((r) => {
   const a = getAirport(r.destination.code);
-  return a ? { ...r, destination: { code: a.code, city: a.city, country: a.country, hotelNight: r.destination.hotelNight, hotelMin: r.destination.hotelMin } } : r;
+  return a ? { ...r, destination: { code: a.code, city: a.city, country: a.country, countryEn: a.country, hotelNight: r.destination.hotelNight, hotelMin: r.destination.hotelMin } } : r;
 });
 
 function buildResult(dest, fa, fb) {
@@ -62,7 +62,7 @@ function buildResult(dest, fa, fb) {
   const diff = Math.abs(fa.price - fb.price);
   const fairness = total === 0 ? 1 : 1 - diff / total;
   return {
-    destination: { code: dest, city: itCity(airport.city), country: itCountry(airport.country), hotelNight: hotelNight(airport), hotelMin: hotelMin(airport) },
+    destination: { code: dest, city: itCity(airport.city), country: itCountry(airport.country), countryEn: airport.country, hotelNight: hotelNight(airport), hotelMin: hotelMin(airport) },
     travelerA: fa,
     travelerB: fb,
     total,
@@ -249,7 +249,7 @@ module.exports = async (req, res) => {
       const fairness = total === 0 ? 1 : 1 - diff / total;
 
       results.push({
-        destination: { code: dest, city: itCity(airport.city), country: itCountry(airport.country), hotelNight: hotelNight(airport), hotelMin: hotelMin(airport) },
+        destination: { code: dest, city: itCity(airport.city), country: itCountry(airport.country), countryEn: airport.country, hotelNight: hotelNight(airport), hotelMin: hotelMin(airport) },
         travelers: legs,
         travelerA: legs[0],
         travelerB: legs[1],
