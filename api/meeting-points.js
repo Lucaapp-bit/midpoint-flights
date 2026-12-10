@@ -1,14 +1,14 @@
 const { getAirport, distanceKm, primaryAirports, itCity, itCountry, hotelNight } = require("./_airports.js");
 const { priceLeg, providerName, isTestMode } = require("./_providers.js");
 const { farePerDestination, CITY_CODES } = require("./_travelpayouts.js");
-const { pickCombo, mergeLegs } = require("./_amadeus.js");
+const { amadeusLeg, addAirlineNames, pickCombo, mergeLegs } = require("./_amadeus.js");
 
 const MAX_ORIGINS = 6;
 const MAX_TRAVELERS = 5;
 const REAL_CANDIDATES = 16;
 const { kiwiLeg } = require("./_kiwi.js");
-const AMADEUS_POOL = 12; // ranked list for Amadeus: priced in order, stops once TARGET_RESULTS found
-const TARGET_RESULTS = 6; // cities priced with a live provider (each costs real API calls)
+const AMADEUS_POOL = 36; // ranked list for Amadeus: priced in order, stops once TARGET_RESULTS found
+const TARGET_RESULTS = 8; // cities priced with a live provider (each costs real API calls)
 const REAL_DEADLINE_MS = 50000; // stay under the function limit and return what we have
 
 // Rank every city as a meeting point by geography alone: close to both
@@ -187,11 +187,11 @@ module.exports = async (req, res) => {
   const cap = amadeus ? AMADEUS_POOL : REAL_CANDIDATES;
   const nCand = Math.min(cap, Math.floor(Number(maxCandidates)) || cap);
   // Amadeus only answers for big carriers (AZ, BA, TU, UA): their hubs come first.
-  if (real) destinations = pickCandidates(destinations, groups, nCand, 400);
+  if (real) destinations = pickCandidates(destinations, groups, nCand, amadeus ? 1500 : 400);
   const stopEarly = amadeus && !Number(maxCandidates);
   const maxGap = Number(maxArrivalGapMinutes) > 0 ? Number(maxArrivalGapMinutes) : null;
   // Amadeus searches every airline per call and is rate limited: go gentler.
-  const CONCURRENCY = real ? 6 : 24;
+  const CONCURRENCY = amadeus ? 15 : real ? 6 : 24;
   const startedAt = Date.now();
   let timedOut = false;
   const legOpts = { departDate, returnDate, nonStop };
@@ -211,8 +211,13 @@ module.exports = async (req, res) => {
       if (amadeus) {
         const opts = { ...legOpts, destination: dest, deadline: startedAt + REAL_DEADLINE_MS };
         try {
-          // Kiwi.com only (all airlines, low cost included).
-          const both = (origins) => kiwiLeg({ ...opts, origins }).then((l) => mergeLegs(l, []));
+          // Amadeus (main) + Kiwi (low cost, best effort: short deadline, never blocks).
+          const kiwiDeadline = Math.min(opts.deadline, Date.now() + 12000);
+          const both = (origins) => Promise.allSettled([amadeusLeg({ ...opts, origins }), kiwiLeg({ ...opts, origins, deadline: kiwiDeadline })])
+            .then(([am, kw]) => {
+              if (am.status === "rejected" && !(kw.value || []).length) throw am.reason;
+              return mergeLegs(am.value || [], kw.value || []);
+            });
           const lists = await Promise.all(groups.map(both));
           const combo = lists.every((l) => l.length) ? pickCombo(lists, maxGap) : null;
           if (!combo) { if (lists.every((l) => l.length)) miss.noSync++; else miss.noFlights++; }
@@ -276,6 +281,8 @@ module.exports = async (req, res) => {
       x.combinedDurationMinutes - y.combinedDurationMinutes
   );
   const top = results.slice(0, Number(limit));
+  if (amadeus) await addAirlineNames(top.flatMap((r) => r.travelers), Date.now() + 3000);
+
   res.status(200).json({
     count: results.length,
     provider,

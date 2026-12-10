@@ -639,8 +639,12 @@ function row(it, i, labels) {
   if (state.depart) { bk.set("checkin", state.depart); bk.set("checkout", (state.roundTrip && state.ret) || addDays(state.depart, 2)); }
   links.push(el("a", { class: "cta", href: `https://www.booking.com/searchresults.html?${bk}`, target: "_blank", rel: "noopener noreferrer" },
     icon("bed"), "Hotel", el("span", { class: "sr" }, isEn() ? " on Booking.com (opens in a new tab)" : " su Booking.com (si apre in una nuova scheda)")));
-  links.push(el("a", { class: "cta", href: "https://www.hertz.com/rentacar/reservation/", target: "_blank", rel: "noopener noreferrer" },
-    icon("car"), tr("Auto"), el("span", { class: "sr" }, isEn() ? " on Hertz (opens in a new tab)" : " su Hertz (si apre in una nuova scheda)")));
+  // Car search results with airport and dates already filled (Hertz has no such link).
+  const carHref = state.depart
+    ? `https://www.kayak.com/cars/${d.code}/${state.depart}/${(state.roundTrip && state.ret) || addDays(state.depart, 2)}?lang=${isEn() ? "en" : "it"}`
+    : "https://www.kayak.com/cars";
+  links.push(el("a", { class: "cta", href: carHref, target: "_blank", rel: "noopener noreferrer" },
+    icon("car"), tr("Auto"), el("span", { class: "sr" }, isEn() ? " on Kayak (opens in a new tab)" : " su Kayak (si apre in una nuova scheda)")));
   links.push(el("button", { type: "button", class: "cta", onclick: async ev => {
     const btn = ev.currentTarget, days = state.depart ? (state.roundTrip && state.ret ? `${fmtDay(state.depart)} – ${fmtDay(state.ret)}` : fmtDay(state.depart)) : "";
     const lines = T.map((l, k) => `${labels[k]}: ${fmt(l.price, currency)}${l.link ? ` ${l.link}` : ""}`);
