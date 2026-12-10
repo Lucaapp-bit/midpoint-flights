@@ -173,6 +173,9 @@ const HOTEL_CITY = {
   Amsterdam: 170, Zurich: 200, Geneva: 190, Paris: 160, London: 160, Rome: 130, Venice: 150, Florence: 130,
   Dubrovnik: 130, Zagreb: 105, Budapest: 100, Reykjavik: 160, Copenhagen: 150, Oslo: 160, Istanbul: 80, Milan: 125, Barcelona: 115
 };
+// Cheapest real double room per night (EUR, 2 adults), from live AUTONOMAD searches, 8-11 Jan 2027 (USD x 0.86)
+const HOTEL_MIN = { Rome: 75, Barcelona: 103, Prague: 34 };
+const hotelMin = (a) => HOTEL_MIN[a.city] || null;
 const hotelNight = (a) => HOTEL_CITY[a.city] || HOTEL_COUNTRY[a.country] || 100;
 
 const AIRPORTS = ROWS.map(([code, city, country, lat, lon, hub, name]) => ({
@@ -293,5 +296,5 @@ function listCities(lang = "it") {
 }
 
 module.exports = {
-  AIRPORTS, getAirport, distanceKm, searchAirports, primaryAirports, listCities, itCity, itCountry, hotelNight
+  AIRPORTS, getAirport, distanceKm, searchAirports, primaryAirports, listCities, itCity, itCountry, hotelNight, hotelMin
 };

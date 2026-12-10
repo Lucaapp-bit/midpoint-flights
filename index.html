@@ -542,7 +542,7 @@ const HOTEL_MULT = { eco: 0.6, std: 1, comfort: 1.7 };
 const CAR_DAY = { eco: 30, std: 45, comfort: 75 }; // per day: economy, compact/mid, premium
 const nights = () => state.roundTrip && state.ret && state.depart ? Math.max(0, Math.round((Date.parse(state.ret) - Date.parse(state.depart)) / 864e5)) : 0;
 const hotelCost = (r, tier = "std") => r.currency !== "EUR" ? 0
-  : Math.round(nights() * Math.ceil(travs(r).length / 2) * (r.destination.hotelNight || 100) * HOTEL_MULT[tier] / 5) * 5;
+  : Math.round(nights() * Math.ceil(travs(r).length / 2) * (tier === "eco" && r.destination.hotelMin ? r.destination.hotelMin : (r.destination.hotelNight || 100) * HOTEL_MULT[tier]) / 5) * 5;
 const base = r => r.total;
 function paintPill(pill, w) {
   if (!w) { pill.hidden = true; return; }
