@@ -24,8 +24,10 @@ async function weather(lat, lon, from, to) {
   if (!d || !d.time || !d.time.length) return null;
   const avg = (a) => a.filter((x) => x != null).reduce((s, x, _, arr) => s + x / arr.length, 0);
   const rain = d.precipitation_sum.filter((x) => x != null);
+  const first = (a) => avg(a.slice(0, 3));   // arrival day and the two after it
   return {
     typical,
+    arrival: { min: Math.round(first(d.temperature_2m_min)), max: Math.round(first(d.temperature_2m_max)), date: from },
     max: Math.round(avg(d.temperature_2m_max)),
     min: Math.round(avg(d.temperature_2m_min)),
     rainyDays: rain.filter((x) => x >= 1).length,

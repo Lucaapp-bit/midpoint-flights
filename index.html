@@ -521,7 +521,8 @@ function paintTile(tile, w) {
   tile.className = "wtile";
   if (!w) { tile.classList.add("none"); tile.replaceChildren(el("span", { class: "wt-code" }, tile.dataset.code)); return; }
   const icon = w.rainyDays / w.days >= 0.4 ? "rain" : w.max >= 17 ? "sun" : "cloud";
-  tile.classList.add(tone(w.max));
+  const a = w.arrival || w;
+  tile.classList.add(tone(a.max));
   const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
   svg.setAttribute("viewBox", "0 0 28 28"); svg.setAttribute("class", "wt-ico"); svg.setAttribute("aria-hidden", "true");
   svg.innerHTML = ICON[icon];
@@ -529,11 +530,11 @@ function paintTile(tile, w) {
     Array.from({ length: Math.min(w.days, 7) }, (_, k) => el("i", { class: k < Math.min(w.rainyDays, 7) ? "on" : "" })));
   tile.replaceChildren(
     svg,
-    el("span", { class: "wt-max" }, `${w.max}°`),
-    el("span", { class: "wt-min" }, `min ${w.min}°`),
+    el("span", { class: "wt-max" }, `≈${a.max}°`),
+    el("span", { class: "wt-min" }, isEn() ? `min ${a.min}° · est.` : `min ${a.min}° · stima`),
     drops,
     el("span", { class: "sr" }, isEn() ? `${w.typical ? "Typically" : "Forecast"} ${w.min} to ${w.max} degrees, rain ${w.rainyDays} of ${w.days} days` : `${w.typical ? "Di solito" : "Previsto"} ${w.min} - ${w.max} gradi, pioggia ${w.rainyDays} giorni su ${w.days}`));
-  tile.title = isEn() ? `${w.typical ? "Typical weather for those days" : "Forecast"}: ${w.min}°–${w.max}°C, rain ${w.rainyDays} of ${w.days} days` : `${w.typical ? "Clima tipico di quei giorni" : "Previsioni"}: ${w.min}°–${w.max}°C, pioggia ${w.rainyDays} giorni su ${w.days}`;
+  tile.title = isEn() ? `Estimated on arrival ${a.min}°–${a.max}°C (${w.typical ? "typical weather for those days" : "forecast"}). Whole trip: ${w.min}°–${w.max}°C, rain ${w.rainyDays} of ${w.days} days` : `Stimata all'arrivo ${a.min}°–${a.max}°C (${w.typical ? "clima tipico di quei giorni" : "previsioni"}). Tutto il viaggio: ${w.min}°–${w.max}°C, pioggia ${w.rainyDays} giorni su ${w.days}`;
 }
 const ADD = new Map();
 const photoUrl = code => `/api/extras?${new URLSearchParams({ code, only: "img", from: "2030-01-01" })}`;
@@ -546,13 +547,16 @@ const base = r => r.total;
 function paintPill(pill, w) {
   if (!w) { pill.hidden = true; return; }
   const ic = w.rainyDays / w.days >= 0.4 ? "rain" : w.max >= 17 ? "sun" : "cloud";
-  pill.hidden = false; pill.className = "wpill " + tone(w.max);
+  pill.hidden = false; pill.className = "wpill " + tone((w.arrival || w).max);
   const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
   svg.setAttribute("viewBox", "0 0 28 28"); svg.setAttribute("width", "16"); svg.setAttribute("height", "16"); svg.setAttribute("aria-hidden", "true");
   svg.setAttribute("fill", "none"); svg.setAttribute("stroke", "currentColor"); svg.setAttribute("stroke-width", "2"); svg.setAttribute("stroke-linecap", "round"); svg.setAttribute("stroke-linejoin", "round");
   svg.innerHTML = ICON[ic];
-  pill.replaceChildren(svg, el("span", {}, `${w.min}°–${w.max}°`));
-  pill.title = isEn() ? `${w.typical ? "Typical weather for those days" : "Forecast"}: ${w.min}°–${w.max}°C, rain ${w.rainyDays} of ${w.days} days` : `${w.typical ? "Clima tipico di quei giorni" : "Previsioni"}: ${w.min}°–${w.max}°C, pioggia ${w.rainyDays} giorni su ${w.days}`;
+  const a = w.arrival || { min: w.min, max: w.max };
+  pill.replaceChildren(svg, el("span", {}, isEn() ? `≈ ${a.min}°–${a.max}° on arrival` : `≈ ${a.min}°–${a.max}° all'arrivo`));
+  pill.title = isEn()
+    ? `Estimated temperature on arrival (${a.min}°–${a.max}°C), ${w.typical ? "based on the typical weather of those dates" : "from the forecast"}. Whole trip: ${w.min}°–${w.max}°C, rain ${w.rainyDays} of ${w.days} days`
+    : `Temperatura stimata all'arrivo (${a.min}°–${a.max}°C), ${w.typical ? "in base al clima tipico di quelle date" : "dalle previsioni"}. Tutto il viaggio: ${w.min}°–${w.max}°C, pioggia ${w.rainyDays} giorni su ${w.days}`;
 }
 function row(it, i, labels) {
   const { destination: d, total, currency } = it;
