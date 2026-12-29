@@ -11,7 +11,14 @@ const enabled = () => process.env.KIWI_MCP !== "0";
 const MAX_PARALLEL = 3;
 let running = 0;
 const waiting = [];
-const slot = () => new Promise((go) => { if (running < MAX_PARALLEL) { running++; go(); } else waiting.push(go); });
+const QUEUE_MAX_MS = 8000;   // a call that cannot start within this time gives up instead of eating its own deadline
+const CALL_MS = 12000;       // time budget of a call, counted from when it actually starts
+const slot = () => new Promise((go, no) => {
+  if (running < MAX_PARALLEL) { running++; go(); return; }
+  const entry = () => { clearTimeout(t); go(); };
+  const t = setTimeout(() => { const i = waiting.indexOf(entry); if (i >= 0) waiting.splice(i, 1); no(new Error("queue")); }, QUEUE_MAX_MS);
+  waiting.push(entry);
+});
 const release = () => { const n = waiting.shift(); if (n) n(); else running--; };
 
 let session = null; // { p: Promise<string>, at }
@@ -43,9 +50,20 @@ function getSession(ms) {
   return p;
 }
 
+// Same search asked again within a few minutes (quick pass, then full pass; shared links): answered from memory.
+const CACHE_MS = 5 * 60000;
+const cache = new Map();   // key -> { at, p }
 async function search(args, deadline) {
-  await slot();
-  try { return await searchRetry(args, deadline); } finally { release(); }
+  const key = JSON.stringify(args), hit = cache.get(key);
+  if (hit && Date.now() - hit.at < CACHE_MS) return hit.p;
+  const p = (async () => {
+    await slot();
+    try { return await searchRetry(args, Math.min(deadline, Date.now() + CALL_MS)); } finally { release(); }
+  })();
+  cache.set(key, { at: Date.now(), p });
+  p.catch(() => { const c = cache.get(key); if (c && c.p === p) cache.delete(key); });   // never cache failures
+  if (cache.size > 400) for (const k of cache.keys()) { cache.delete(k); if (cache.size <= 300) break; }
+  return p;
 }
 
 async function searchRetry(args, deadline) {

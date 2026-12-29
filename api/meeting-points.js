@@ -212,7 +212,7 @@ module.exports = async (req, res) => {
         const opts = { ...legOpts, destination: dest, deadline: startedAt + REAL_DEADLINE_MS };
         try {
           // Amadeus (main) + Kiwi (low cost, best effort: short deadline, never blocks).
-          const kiwiDeadline = Math.min(opts.deadline, Date.now() + 12000);
+          const kiwiDeadline = opts.deadline;   // the 12 s call budget starts when the call leaves the queue (see _kiwi.js)
           const both = (origins) => Promise.allSettled([amadeusLeg({ ...opts, origins }), kiwiLeg({ ...opts, origins, deadline: kiwiDeadline })])
             .then(([am, kw]) => {
               if (am.status === "rejected" && !(kw.value || []).length) throw am.reason;
